@@ -50,7 +50,7 @@ h2.sp{font-size:21px;margin:8px 0 10px}
 <div id="pag">
   <div class="capc"><h1>Spotify</h1></div>
   <div id="ajuda" class="ajuda amagat"></div>
-  <div class="cerca"><input type="search" id="q" placeholder="Cançons, artistes, discos o llistes" onkeydown="if(event.keyCode==13)cerca()"><button class="pri" onclick="cerca()" id="b-cerca"></button></div>
+  <form class="cerca" action="#" onsubmit="cerca();return false"><input type="search" id="q" placeholder="Cançons, artistes, discos o llistes" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button type="submit" class="pri" id="b-cerca"></button></form>
   <div class="ara" id="ara"></div>
   <div id="res" class="res"></div>
   <div id="bib"></div>

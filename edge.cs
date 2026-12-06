@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.WebSockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -108,6 +109,99 @@ public static class Edge
     static Process proc;
     static readonly object lk = new object();
 
+    // ---------- Finestres invisibles ----------
+    // Totes les finestres d'aquest Edge es queden fora de la pantalla i sense icona a la barra de tasques ni a Alt+Tab,
+    // tambe les que s'obren soles (finestres emergents). Nomes es veuen les que Hearth mostra a proposit (per iniciar sessio).
+    static readonly HashSet<long> visibles = new HashSet<long>();
+    static Timer amagador;
+    static int amagant;
+    static int pidNavegador;
+    delegate bool EnumProc(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr p);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+    const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000;
+
+    static void IniciaAmagador() { lock (lk) if (amagador == null) amagador = new Timer(delegate { Amaga(); }, null, 3000, 2500); }
+    static void Amaga()
+    {
+        if (Interlocked.Exchange(ref amagant, 1) == 1) return;
+        try
+        {
+            if (!Viu()) return;
+            Dictionary<string, object> v = Json("http://127.0.0.1:" + PORT + "/json/version", "GET") as Dictionary<string, object>;
+            Cdp b = new Cdp();
+            b.Connecta((string)v["webSocketDebuggerUrl"]);
+            try
+            {
+                // 1) cada finestra que no s'hagi de veure, fora de la pantalla
+                object[] ts = b.Envia("Target.getTargets", null, 5000)["targetInfos"] as object[];
+                HashSet<long> fetes = new HashSet<long>();
+                if (ts != null) foreach (object o in ts)
+                    {
+                        Dictionary<string, object> t = o as Dictionary<string, object>;
+                        if (t == null || (string)t["type"] != "page") continue;
+                        try
+                        {
+                            Dictionary<string, object> w = b.Envia("Browser.getWindowForTarget", CasaServidor.Dic("targetId", t["targetId"]), 3000);
+                            long wid = Convert.ToInt64(w["windowId"]);
+                            if (fetes.Contains(wid)) continue;
+                            fetes.Add(wid);
+                            bool vis; lock (lk) vis = visibles.Contains(wid);
+                            if (vis) continue;
+                            Dictionary<string, object> bd = w["bounds"] as Dictionary<string, object>;
+                            string st = bd != null && bd.ContainsKey("windowState") ? (string)bd["windowState"] : "normal";
+                            int left = bd != null && bd.ContainsKey("left") ? Convert.ToInt32(bd["left"]) : 0;
+                            if (st == "normal" && left <= -10000) continue;
+                            if (st != "normal") b.Envia("Browser.setWindowBounds", CasaServidor.Dic("windowId", wid, "bounds", CasaServidor.Dic("windowState", "normal")), 3000);
+                            b.Envia("Browser.setWindowBounds", CasaServidor.Dic("windowId", wid, "bounds", CasaServidor.Dic("left", -12000, "top", -12000, "width", 1150, "height", 820)), 3000);
+                        }
+                        catch { }
+                    }
+                // el proces principal d'aquest Edge (no el de l'Edge de l'usuari)
+                if (pidNavegador == 0 || !ProcesViu(pidNavegador))
+                {
+                    pidNavegador = 0;
+                    object[] ps = b.Envia("SystemInfo.getProcessInfo", null, 5000)["processInfo"] as object[];
+                    if (ps != null) foreach (object o in ps) { Dictionary<string, object> pi = o as Dictionary<string, object>; if (pi != null && (string)pi["type"] == "browser") pidNavegador = Convert.ToInt32(pi["id"]); }
+                }
+            }
+            finally { b.Tanca(); }
+            // 2) les finestres de fora de la pantalla, sense icona a la barra de tasques ni a Alt+Tab
+            int pid = pidNavegador;
+            if (pid == 0) return;
+            EnumWindows(delegate (IntPtr h, IntPtr p)
+            {
+                int wp;
+                GetWindowThreadProcessId(h, out wp);
+                if (wp != pid || !IsWindowVisible(h) || IsIconic(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
+                RECT r;
+                if (!GetWindowRect(h, out r)) return true;
+                bool fora = r.R < -5000 || r.B < -5000;
+                int ex = GetWindowLong(h, GWL_EXSTYLE);
+                int nou = fora ? (ex | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW : ex & ~WS_EX_TOOLWINDOW;
+                if (nou != ex)
+                {
+                    // la barra de tasques nomes se n'adona si la finestra s'amaga i es torna a mostrar (fora de la pantalla no es veu)
+                    ShowWindow(h, 0);
+                    SetWindowLong(h, GWL_EXSTYLE, nou);
+                    ShowWindow(h, fora ? 4 : 5);
+                }
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch { }
+        finally { amagant = 0; }
+    }
+    static bool ProcesViu(int pid) { try { Process p = Process.GetProcessById(pid); return !p.HasExited; } catch { return false; } }
+
     public static string Ruta()
     {
         string[] llocs = {
@@ -160,6 +254,7 @@ public static class Edge
     // Engega l'Edge del servidor (amagat) si no ho est\u00e0
     public static void Assegura()
     {
+        IniciaAmagador();
         lock (lk)
         {
             string perfil0 = Path.Combine(CasaServidor.DirDades, "edge-perfil");
@@ -266,6 +361,7 @@ public static class Edge
     static void MouFinestra(Cdp b, string id, bool visible)
     {
         object wid = b.Envia("Browser.getWindowForTarget", CasaServidor.Dic("targetId", id), 5000)["windowId"];
+        lock (lk) { if (visible) visibles.Add(Convert.ToInt64(wid)); else visibles.Remove(Convert.ToInt64(wid)); }
         b.Envia("Browser.setWindowBounds", CasaServidor.Dic("windowId", wid, "bounds", CasaServidor.Dic("windowState", "normal")), 5000);
         b.Envia("Browser.setWindowBounds", CasaServidor.Dic("windowId", wid, "bounds",
             visible ? CasaServidor.Dic("left", 80, "top", 60, "width", 1150, "height", 820) : CasaServidor.Dic("left", -12000, "top", -12000, "width", 1150, "height", 820)), 5000);

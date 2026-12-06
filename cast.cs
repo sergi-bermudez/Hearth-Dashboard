@@ -464,6 +464,7 @@ public static class Cast
         }
     }
     static string darreraLl = "";
+    static readonly Dictionary<string, string[]> enviat = new Dictionary<string, string[]>();
     static object agendaCau; static DateTime agendaHora;
     static Dictionary<string, object> DadesPantalla(string k)
     {
@@ -845,6 +846,7 @@ public static class Cast
                 if (Regex.IsMatch(ll, "^[a-z]{2}$")) darreraLl = ll;
                 if (u == "") { CasaServidor.Error(res, 400, "Res a enviar"); return; }
                 Carrega(d, u, k, titol, img, port);
+                lock (lk) enviat[d.Id] = new string[] { u, k, titol, img };
                 Dictionary<string, object> o = new Dictionary<string, object>();
                 o["ok"] = true; o["nom"] = d.Nom;
                 CasaServidor.Json(res, o);
@@ -865,6 +867,10 @@ public static class Cast
                 lock (lk) sessions.TryGetValue(d.Id, out s);
                 o["estat"] = s != null && s.Viu ? s.Estat : "";
                 o["volum"] = s != null ? s.Volum : -1;
+                // el que Hearth hi ha enviat, per poder-ho escoltar en un altre aparell
+                string[] e;
+                lock (lk) enviat.TryGetValue(d.Id, out e);
+                if (e != null && s != null && s.Viu && s.Estat != "IDLE" && s.Estat != "") { o["u"] = e[0]; o["k"] = e[1]; o["t"] = e[2]; o["img"] = e[3]; }
                 CasaServidor.Json(res, o);
                 return;
             }

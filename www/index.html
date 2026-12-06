@@ -148,7 +148,30 @@ html.sa #dash{top:20px}
 .d-mig{-webkit-flex:1;flex:1;min-height:20px;position:relative}
 #fpeu{position:absolute;right:0;bottom:6px;font-size:13px;opacity:.85;text-align:right;max-width:50%}
 #fweb{position:absolute;right:0;top:12px;bottom:12px;width:44%;display:none;text-align:right}
-#fweb .wg{position:absolute;border-radius:16px;background:#111 center/cover no-repeat;box-shadow:0 6px 20px rgba(0,0,0,.35);position:relative;overflow:hidden;cursor:pointer;vertical-align:top}
+#fweb .wg{position:absolute;border-radius:16px;background:#111 center/cover no-repeat;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden;cursor:pointer;vertical-align:top}
+/* notícies: el titular amb la seva foto, i es van passant */
+#fweb .wg-not{background:#1c1f26;text-align:left}
+.wg-not .nt-img{position:absolute;left:0;top:0;right:0;bottom:0;background:#2a2f37 center/cover no-repeat;-webkit-transition:opacity .6s;transition:opacity .6s}
+.wg-not .nt-ombra{position:absolute;left:0;right:0;bottom:0;height:75%;background:-webkit-linear-gradient(top,rgba(0,0,0,0),rgba(0,0,0,.85));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.85))}
+.wg-not .nt-tx{position:absolute;left:14px;right:14px;bottom:12px;color:#fff;-webkit-transition:opacity .6s;transition:opacity .6s}
+.wg-not .nt-tx small{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.85;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wg-not .nt-tx b{display:block;font-size:17px;line-height:1.25;max-height:3.75em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.wg-not.petit .nt-tx b{font-size:14px;-webkit-line-clamp:4;max-height:5em}
+.wg-not.mini .nt-tx{left:8px;right:8px;bottom:7px}
+.wg-not.mini .nt-tx small{font-size:9px;margin-bottom:2px}
+.wg-not.mini .nt-tx b{font-size:11px;line-height:1.2;-webkit-line-clamp:3;max-height:3.6em;font-weight:600}
+.wg-not.mini .nt-tot,.wg-not.mini .nt-punts{display:none}
+.wg-not .nt-tot{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:17px;padding:0;background:rgba(0,0,0,.45);color:#fff}
+.wg-not .nt-tot .ic{width:18px;height:18px;margin:0;fill:#fff}
+.wg-not .nt-punts{position:absolute;left:14px;top:12px;font-size:0}
+.wg-not .nt-punts i{display:inline-block;width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.45);margin-right:4px}
+.wg-not .nt-punts i.on{background:#fff;width:14px}
+.wg-not.fos .nt-tx,.wg-not.fos .nt-img{opacity:0}
+/* la llista de notícies */
+.nt-fila{display:-webkit-flex;display:flex;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;-webkit-align-items:center;align-items:center}
+.nt-fila .nt-mini{width:84px;height:60px;border-radius:10px;background:#2a2f37 center/cover no-repeat;-webkit-flex:none;flex:none;margin-right:12px}
+.nt-fila b{display:block;font-size:15px;line-height:1.3;font-weight:600}
+.nt-fila small{display:block;color:#8d95a1;font-size:12px;margin-top:3px}
 #fweb .wg span{position:absolute;left:8px;bottom:6px;font-size:12px;background:rgba(0,0,0,.5);padding:2px 8px;border-radius:8px;color:#fff}
 
 /* Ara sona (pla) */
@@ -209,6 +232,7 @@ body.en-app #apps{display:block}
 body.en-app.sona #apps{bottom:140px}
 /* Les apps amagades no fan servir display:none: al Safari 9 una pàgina incrustada que torna de display:none sovint deixa de rebre tocs */
 #apps iframe{position:absolute;top:-30000px;left:0;width:1px;min-width:100%;height:100%;border:0;background:#0e1116;visibility:hidden}
+html.amb-barra #apps iframe{height:-webkit-calc(100% - 70px);height:calc(100% - 70px)}
 #apps iframe.activa{top:0;visibility:visible}
 #barra{position:absolute;left:0;right:0;bottom:0;z-index:20;display:none;background:#0e1116;border-top:1px solid rgba(255,255,255,.08)}
 body.en-app #barra{display:block}
@@ -472,6 +496,12 @@ html.sa #mc-sona{top:40px}
 #cast .ce.on{color:#7fb0ff}
 #castbar{position:absolute;left:50%;top:14px;margin-left:-210px;width:420px;z-index:170;background:rgba(10,100,216,.95);border-radius:18px;padding:8px 10px 8px 16px;display:none;-webkit-align-items:center;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 html.sa #castbar{top:30px}
+.esc-op{display:-webkit-flex;display:flex}
+.esc-op button{-webkit-flex:1;flex:1;margin:0 4px;padding:14px 10px;border-radius:16px;font-size:16px;font-weight:600;text-align:center}
+.esc-op button .ic{display:block;width:26px;height:26px;margin:0 auto 6px}
+.esc-op button small{display:block;font-weight:400;font-size:12px;opacity:.75;margin-top:4px}
+#castbar #cb-gran .esc-op button{width:auto;height:auto;border-radius:16px;padding:12px 8px;font-size:15px;margin:0 4px}
+.ctl-esc{margin:4px -4px 10px}
 #castbar .cb-fila{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
 #castbar .nm{-webkit-flex:1;flex:1;min-width:0;font-size:15px;cursor:pointer}
 #castbar .nm span:after{content:' ›';opacity:.7}
@@ -1029,6 +1059,8 @@ var WB = { defs: [], t: null, ts: {} };
 /* ---------- Widgets: parts de webs retallades des del navegador (una webcam, el temps, un gràfic de borsa...) ---------- */
 function pintaWebDash() {
   var d = $('fweb'), l = (WB.defs || []).filter(function (w) { return w.lloc != 'casa'; }), h = '', i;
+  /* les notícies van primer (si estan activades i ja n'hi ha) */
+  if (A.ajustos.noticies !== false && NOT.l.length) l = [{ id: 'noticies', tipus: 'not', mida: A.ajustos.noticiesMida || '2x1' }].concat(l);
   for (var k in WB.ts) if (WB.ts.hasOwnProperty(k)) clearTimeout(WB.ts[k]);
   WB.ts = {};
   if (!l.length || A.vista != 'dash' || $('mig').clientHeight < 120) { d.style.display = 'none'; return; }
@@ -1051,10 +1083,65 @@ function pintaWebDash() {
     posats.push(l[i]);
     /* la graella s'alinea a la dreta (on hi ha l'espai lliure de la pantalla d'inici) */
     var x = Wd - (cols - lloc[1]) * (c + gap) + gap, y = lloc[0] * (c + gap);
-    h += '<div class="wg" id="wg-' + esc(l[i].id) + '" onclick="event.stopPropagation();obre(\'webs\',' + js(l[i].url) + ')" style="left:' + x + 'px;top:' + y + 'px;width:' + (w * c + (w - 1) * gap) + 'px;height:' + (hh * c + (hh - 1) * gap) + 'px"><span>' + esc(l[i].nom || '') + '</span></div>';
+    var mida = 'left:' + x + 'px;top:' + y + 'px;width:' + (w * c + (w - 1) * gap) + 'px;height:' + (hh * c + (hh - 1) * gap) + 'px';
+    if (l[i].tipus == 'not') { var mini = w * c < 180; h += '<div class="wg wg-not' + (mini ? ' mini' : w * c < 260 ? ' petit' : '') + '" id="wg-noticies" onclick="event.stopPropagation();' + (mini ? 'notLlista()' : 'notObre()') + '" style="' + mida + '"><div class="nt-img"></div><div class="nt-ombra"></div><div class="nt-punts"></div><div class="nt-tx"><small></small><b></b></div><button class="nt-tot" onclick="event.stopPropagation();notLlista()" title="' + esc(T('Totes les notícies')) + '">' + svg(IC_LLISTA) + '</button></div>'; continue; }
+    h += '<div class="wg" id="wg-' + esc(l[i].id) + '" onclick="event.stopPropagation();obre(\'webs\',' + js(l[i].url) + ')" style="' + mida + '"><span>' + esc(l[i].nom || '') + '</span></div>';
   }
   d.innerHTML = h;
-  for (i = 0; i < posats.length; i++) refrescaWidget(posats[i]);
+  for (i = 0; i < posats.length; i++) if (posats[i].tipus != 'not') refrescaWidget(posats[i]);
+  notPinta(true);
+}
+/* ---------- Notícies (RSS) ---------- */
+var NOT = { l: [], i: 0, t: null, c: null };
+var IC_LLISTA = 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z';
+function notCarrega() {
+  clearTimeout(NOT.c);
+  NOT.c = setTimeout(notCarrega, 15 * 60000);
+  if (A.ajustos.noticies === false || (window.FORA && FORA.actiu)) return;
+  getJson(api('noticies'), function (l) {
+    var abans = NOT.l.length;
+    NOT.l = l || [];
+    if (NOT.i >= NOT.l.length) NOT.i = 0;
+    if (!abans && NOT.l.length) pintaWebDash(); else notPinta(true);
+  }, function () { });
+}
+function notFa(ms) {
+  var m = Math.round((Date.now() - ms) / 60000);
+  if (!ms || m < 0) return '';
+  if (m < 60) return Tf('fa {1} min', Math.max(1, m));
+  if (m < 24 * 60) return Tf('fa {1} h', Math.round(m / 60));
+  return Tf('fa {1} d', Math.round(m / 1440));
+}
+/* el titular actual; cada 9 s el següent, amb un fos */
+function notPinta(ara) {
+  var w = $('wg-noticies'), n = NOT.l[NOT.i];
+  clearTimeout(NOT.t);
+  if (!w || !n || A.vista != 'dash') return;
+  function posa() {
+    var im = w.querySelector('.nt-img');
+    im.style.backgroundImage = n.img ? bg(imgx(n.img, w.offsetWidth > 300 ? 640 : 400)) : '';
+    w.querySelector('small').textContent = n.font + (n.data ? ' · ' + notFa(n.data) : '');
+    w.querySelector('b').textContent = n.t;
+    var p = '', tot = Math.min(NOT.l.length, 8);
+    for (var j = 0; j < tot; j++) p += '<i' + (NOT.i % tot == j ? ' class="on"' : '') + '></i>';
+    w.querySelector('.nt-punts').innerHTML = p;
+    w.className = w.className.replace(/ fos/g, '');
+  }
+  if (ara) posa();
+  else { w.className += ' fos'; setTimeout(posa, 600); }
+  NOT.t = setTimeout(function () { NOT.i = (NOT.i + 1) % NOT.l.length; notPinta(false); }, lleuger() ? 15000 : 9000);
+}
+function notObre(i) { var n = NOT.l[i == null ? NOT.i : i]; if (n) { castTanca(); obre('webs', n.u); } }
+function notLlista() {
+  var h = '<h3>' + esc(T('Notícies')) + '</h3>';
+  for (var i = 0; i < NOT.l.length; i++) {
+    var n = NOT.l[i];
+    h += '<div class="nt-fila" onclick="notObre(' + i + ')"><div class="nt-mini"' + (n.img ? ' style="background-image:' + bg(imgx(n.img, 200)) + '"' : '') + '></div><div><b>' + esc(n.t) + '</b><small>' + esc(n.font + (n.data ? ' · ' + notFa(n.data) : '')) + '</small></div></div>';
+  }
+  h += '<div style="text-align:right;margin-top:12px"><button onclick="castTanca()">' + esc(T('Tanca')) + '</button></div>';
+  $('cast').style.display = 'block';
+  $('cast-c').innerHTML = h;
+  $('cast-c').scrollTop = 0;
 }
 function refrescaWidget(w) {
   var el = $('wg-' + w.id); if (!el || A.vista != 'dash') return;
@@ -1122,7 +1209,7 @@ function obre(id, arg) {
   if (i >= 0) ORDRE.splice(i, 1);
   ORDRE.push(id);
   while (ORDRE.length > (IOS_VELL ? 1 : 2)) { var fora = ORDRE.shift(); if (FR[fora]) tancaApp(fora); }
-  A.vista = id;
+  A.vista = id; barPos();
   A.pest = pintaPestanyes(id);
   estatCos();
   var g = grupDe(id), nid = 'nv-' + (g ? g.id : id), navs = $('nav').getElementsByTagName('div');
@@ -1185,7 +1272,7 @@ function inici() {
   /* iOS 9: l'app amagada (iframe) continuava "tapant" la pantalla d'inici i es menjava els tocs.
      En tornar a l'inici, als iPads antics es tanquen les apps i es treu la capa fora de la pantalla. */
   if (IOS_VELL) { for (var k in FR) if (FR.hasOwnProperty(k)) tancaApp(k); ORDRE = []; }
-  A.vista = 'dash';
+  A.vista = 'dash'; barPos();
   estatCos();
   refresca();
   pintaRapid();
@@ -1212,13 +1299,14 @@ function estatCos() {
   if (esPetit()) c.push('petit');
   if (window.FORA && FORA.actiu) c.push('offline');
   document.body.className = c.join(' ');
+  barPos();
   aplicaDespert();
 }
 /* Apaïsat de debò (16:9 o més ample, com un mòbil de costat o una tele): el moll a la dreta. L'iPad (4:3) no. */
 function esLat() { var w = window.innerWidth, h = window.innerHeight; return A.ajustos.moll == 'baix' ? false : A.ajustos.moll == 'dreta' ? true : w / h >= 1.55 && w >= 560; }
 function esPetit() { return Math.min(window.innerWidth, window.innerHeight) <= 340 || (window.innerWidth <= 480 && window.innerHeight <= 480); }
 var RZ = null;
-window.addEventListener('resize', function () { clearTimeout(RZ); RZ = setTimeout(function () { if (window.A && A.ajustos) estatCos(); }, 200); });
+window.addEventListener('resize', function () { clearTimeout(RZ); RZ = setTimeout(function () { if (window.A && A.ajustos) estatCos(); barPos(); }, 200); });
 (function () { var s = document.documentElement.style; if (!('flex' in s) && !('webkitFlex' in s)) document.documentElement.className += ' sense-flex'; })();
 
 /* ---------- Mantenir la pantalla encesa (ajust de cada aparell) ---------- */
@@ -1359,6 +1447,7 @@ function repToca() {
   var it = R.cua[R.pos];
   if (!it) return;
   R.represa = it.k == 'podcast' ? ((ls('pod') || {})[it.ep] || null) : null;
+  if (it._t > 5) { R.represa = { t: it._t }; } delete it._t;
   PCM.params = null; PCM.pausat = false;
   if (USA_PCM && (it.k == 'musica' || it.k == 'podcast') && it.u && !it.pcm) it.pcm = pcmFitxer(it.u);
   if (it.pcm && USA_PCM) {
@@ -2256,6 +2345,7 @@ function radioItem(s) {
 function carregaSuggeriments() {
   dades('spotify', function (a) { SP.nomesPC = !!(a && (a.sonaAlPC === true || a.sonaAlPC === 'true')); });
   dades('webs', function (d) { WB.defs = d || []; pintaDock(); pintaWebDash(); });
+  notCarrega();
   dades('radios', function (d) { A.radios = d || []; pintaRapid(); if (A.vista == 'dash') pintaSona(); });
   canals(function (c) { A.canals = c; pintaRapid(); pintaCanalsTv(); if (A.vista == 'dash') pintaSona(); });
 }
@@ -3036,6 +3126,8 @@ function rebOrdre(o) {
   if (o.tipus == 'ctl') { fesControl(o.acc, o.de, o); return; }
   PANT.ordre = o;
   clearInterval(PANT.compte);
+  /* ho ha demanat aquest aparell ("Escolta-ho aquí"): sona de seguida */
+  if (o.directe) { castTanca(); fesOrdre(); avis(Tf('Des de {1}', o.de || ''), 3000); return; }
   var espera = o.t0 ? o.t0 + retardAqui() - horaServidor() : 8000;
   if (modeTele() && !o.t0) { fesOrdre(); return; }
   if (espera < 0) espera = 0;
@@ -3082,6 +3174,22 @@ function fesControl(acc, de, o) {
   /* comandament a distància: següent/anterior, volum, posar una ràdio */
   if (acc == 'seg' || acc == 'ant') { if (TV.canal && !TV.canal.vod) tvCanvia(acc == 'seg' ? 1 : -1); else if (acc == 'seg') repSeguent(); else repAnterior(); pantHola(); return; }
   if (acc == 'vol') { if (o.v != null) posaVolum(o.v); pantHola(); return; }
+  /* un altre aparell vol escoltar el que sona aquí: se li envia (amb el punt on va), i si l'hi "porta", aquí s'atura */
+  if (acc == 'demana' && o.a) {
+    var od = ordreActual(), ia = R.cua[R.pos];
+    if (!od) return;
+    if (od.tipus == 'cua' && ia && ia.k != 'radio') {
+      var cp = od.cua.slice(0), ic = {}, kk;
+      for (kk in ia) if (ia.hasOwnProperty(kk)) ic[kk] = ia[kk];
+      ic._t = tempsActual(); cp[od.pos] = ic; od.cua = cp;
+    }
+    od.directe = 1;
+    post(api('pantalles/envia', { a: o.a }), JSON.stringify(od), function () {
+      if (o.mode == 'porta') { atura(); avis(Tf('Ara sona a {1}', de || ''), 3000); } else avis(Tf('{1} també ho escolta', de || ''), 3000);
+      pantHola();
+    }, function () { });
+    return;
+  }
   if (acc == 'radio' && o.radio) { if (TV.canal) tvAtura(true); repInicia([radioItem(o.radio)], 0); if (de) avis(Tf('{1} ho ha fet des d\'allà', de), 2500); setTimeout(pantHola, 1500); return; }
   var it = R.cua[R.pos], sona = TV.canal || it, pausat = TV.canal ? $('tv-v').paused : it ? sonaPausat() : true;
   if (acc == 'pausa' && sona && !pausat) repPlay();
@@ -3096,6 +3204,7 @@ function filaPantalla(i) {
   var p = PANT.l[i];
   return '<div class="pc-fila"><div class="nm"><b>' + esc(p.nom || T('Pantalla')) + '</b><small>' + (p.sona ? (p.pausa ? '⏸ ' : '♪ ') + esc(p.sona) : esc(T('No sona res'))) + '</small></div>' +
     (p.sona ? '<button onclick="pantCtl(' + i + ',\'' + (p.pausa ? 'play' : 'pausa') + '\')" title="' + esc(T(p.pausa ? 'Reprèn' : 'Pausa')) + '">' + svg(p.pausa ? IC.play : IC.pausa) + '</button><button onclick="pantCtl(' + i + ',\'atura\')" title="' + esc(T('Atura')) + '">' + svg(IC.tanca) + '</button>' : '') +
+    (p.sona ? '<button onclick="escoltaTria(' + i + ')" title="' + esc(T('Escolta-ho aquí')) + '">' + svg(IC_TAMBE) + '</button>' : '') +
     '<button onclick="pantEnvia(' + i + ')" title="' + esc(T('Envia-hi el que sona aquí')) + '">' + svg(IC_CAST) + '</button>' +
     '<button onclick="pantCtl(' + i + ',\'apaga\')" title="' + esc(T('Apaga la pantalla')) + '">' + svg(IC_APAGA) + '</button></div>';
 }
@@ -3215,17 +3324,65 @@ function castEnvia(i) {
     castBarra();
   }, function (st, txt) { var e = ''; try { e = JSON.parse(txt).error; } catch (x) { } avis(T('No s\'ha pogut enviar:') + ' ' + (e || st), 8000); });
 }
+/* ---------- Escolta-ho aquí: el que sona en un altre aparell passa (o també sona) aquí ---------- */
+function escoltaTria(i) {
+  var p = PANT.l[i]; if (!p) return;
+  $('cast-c').innerHTML = '<h3>' + esc(Tf('El que sona a {1}', p.nom || T('Pantalla'))) + '</h3><div style="font-size:18px;margin:2px 0 16px">' + esc(p.tit || p.sona || '') + '</div>' +
+    '<div class="esc-op"><button class="pri" onclick="escoltaAqui(\'p\',PANT.l[' + i + '],\'porta\')">' + svg(IC_PORTA) + ' ' + esc(T('Porta-ho aquí')) + '<small>' + esc(Tf('S\'atura a {1}', p.nom || T('Pantalla'))) + '</small></button>' +
+    '<button onclick="escoltaAqui(\'p\',PANT.l[' + i + '],\'tambe\')">' + svg(IC_TAMBE) + ' ' + esc(T('Escolta-ho també aquí')) + '<small>' + esc(T('Sona als dos llocs')) + '</small></button></div>' +
+    '<div style="text-align:right;margin-top:12px"><button onclick="castPinta()">' + esc(T('Cancel·la')) + '</button></div>';
+}
+function escoltaAqui(k, x, mode) {
+  if (!x) return;
+  if (k == 'p') {
+    post(api('pantalles/envia', { a: x.id }), JSON.stringify({ tipus: 'ctl', acc: 'demana', a: DISP.id, mode: mode, de: DISP.nom || nomDispositiuDefecte() }), function () {
+      avis(Tf('Demanant-ho a {1}…', x.nom || T('Pantalla')), 6000);
+      castTanca();
+      if (mode == 'porta' && CTL.k == 'p' && CTL.id == x.id) { CTL.k = ''; castBarra(); }
+    }, errXarxa(T('enviar')));
+    return;
+  }
+  getJson(api('cast/estat', { id: x.id }), function (e) {
+    if (!e || !e.u) { avis(T('No sé què hi sona: només es pot portar el que hi ha enviat Hearth.'), 5000); return; }
+    var it = e.k == 'radio' ? radioItem({ u: e.u, t: (e.t || '').split(' · ')[0], s: (e.t || '').split(' · ')[1] || '', img: e.img }) : { k: e.k || 'musica', u: e.u, t: e.t || '', s: '', art: e.img || '' };
+    if (e.k == 'tv' || e.k == 'video' || e.k == 'yt') { avis(T('La tele i els vídeos no es poden portar d\'un Chromecast.'), 5000); return; }
+    PANT.ordre = { tipus: 'cua', cua: [it], pos: 0 }; fesOrdre();
+    if (mode == 'porta') { getJson(api('cast/ordre', { id: x.id, o: 'atura' }), function () { }, function () { }); if (CAST.dev == x.id) CAST.dev = null; if (CTL.k == 'c' && CTL.id == x.id) CTL.k = ''; castBarra(); }
+    avis(Tf('Des de {1}', x.nom), 3000);
+  }, function () { avis(T('L\'aparell no respon')); });
+}
+var IC_PORTA = 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z', IC_TAMBE = 'M12 1a9 9 0 00-9 9v7a3 3 0 003 3h3v-8H5v-2a7 7 0 0114 0v2h-4v8h3a3 3 0 003-3v-7a9 9 0 00-9-9z';
 /* La barra blava: el que sona en un altre aparell; tocant-la es fa gran i és el comandament a distància */
 function castBarra() {
   var b = $('castbar');
   if (!CTL.k && CAST.dev) { CTL.k = 'c'; CTL.id = CAST.dev; CTL.d = { id: CAST.dev, nom: CAST.nom }; CTL.estat = CAST.pausa ? 'PAUSED' : 'PLAYING'; }
-  if (!CTL.k) { b.style.display = 'none'; b.className = ''; return; }
+  if (!CTL.k) { b.style.display = 'none'; b.className = ''; barPos(); return; }
   var t, nom, pausa, sona;
   if (CTL.k == 'p') { var p = CTL.p || {}; nom = p.nom || T('Pantalla'); sona = !!p.sona; pausa = !!p.pausa; t = sona ? p.tit || p.sona : T('No sona res'); }
   else { nom = CTL.d.nom; sona = /PLAYING|PAUSED|BUFFERING/.test(CTL.estat || ''); pausa = CTL.estat == 'PAUSED'; t = sona ? (CAST.dev == CTL.id && CAST.titol) || CTL.titol || T('Sonant') : T('No sona res'); }
   $('cb-t').textContent = t; $('cb-d').textContent = Tf('A {1}', nom);
   $('cb-play').innerHTML = svg(pausa || !sona ? IC.play : IC.pausa); $('cb-x').innerHTML = svg(IC.tanca);
   b.style.display = 'block';
+  barPos();
+}
+/* Al mòbil la barra va a baix (sobre el dock a l'inici), com un minireproductor, i no tapa els botons de dalt */
+function barPos() {
+  var b = $('castbar'), g = $('cb-gran'), ap = $('apps'), dk = document.querySelector('#dash .d-dock');
+  if (!b) return;
+  if (dk) dk.style.marginTop = '';
+  document.documentElement.className = document.documentElement.className.replace(/ ?amb-barra/g, '');
+  if (window.innerWidth > 600 || b.style.display != 'block') { b.style.top = ''; b.style.bottom = ''; g.style.maxHeight = ''; return; }
+  /* es fa lloc a la barra petita: el contingut s'encongeix i no queda cap botó tapat */
+  var hc = 58, baix;
+  if (A.vista == 'dash' && dk) { dk.style.marginTop = (hc + 12) + 'px'; baix = window.innerHeight - dk.getBoundingClientRect().top + 6; }
+  else {
+    /* l'app s'escurça per sota (el fons de l'app queda darrere la barra) */
+    document.documentElement.className += ' amb-barra';
+    var br = $('barra'), bt = br && br.offsetHeight ? window.innerHeight - br.getBoundingClientRect().top : 0;
+    baix = Math.max(parseInt(window.getComputedStyle(ap).bottom, 10) || 0, bt) + 6;
+  }
+  b.style.top = 'auto'; b.style.bottom = Math.round(baix) + 'px';
+  g.style.maxHeight = Math.max(200, window.innerHeight - baix - 110) + 'px';
 }
 function barObre(k, x) {
   castTanca();
@@ -3319,6 +3476,7 @@ function ctlPinta() {
   if (volc && vol >= 0) h += '<div class="ctl-vol"><button class="ctl-mut' + (vol == 0 ? ' on' : '') + '" onclick="ctlMut(' + vol + ')" title="' + esc(T('Silencia')) + '">' + svg(vol == 0 ? IC_MUT : IC_SO) + '</button><button onclick="ctlPas(-10)">−</button><input type="range" id="ctl-vr" class="vol" min="0" max="100" value="' + vol + '" oninput="ctlVolum(this.value)" onchange="ctlVolum(this.value)"><button onclick="ctlPas(10)">+</button><span id="ctl-vn">' + vol + '</span></div>';
   else if (cast) h += '<div class="ctl-vol"><button onclick="ctlEnvia(\'volm\',{v:-0.05})">−</button><span style="-webkit-flex:1;flex:1;text-align:center" class="gris">' + esc(T('Volum')) + '</span><button onclick="ctlEnvia(\'volm\',{v:0.05})">+</button></div>';
   else h += '<div class="gris petit" style="margin:4px 2px 12px">' + esc(T('El volum d\'aquest aparell es canvia amb els seus botons.')) + '</div>';
+  if (sona) h += '<div class="esc-op ctl-esc"><button onclick="escoltaAqui(CTL.k,CTL.k==\'p\'?CTL.p:CTL.d,\'porta\')">' + svg(IC_PORTA) + ' ' + esc(T('Porta-ho aquí')) + '</button><button onclick="escoltaAqui(CTL.k,CTL.k==\'p\'?CTL.p:CTL.d,\'tambe\')">' + svg(IC_TAMBE) + ' ' + esc(T('Escolta-ho també aquí')) + '</button></div>';
   var rs = A.radios || [];
   if (rs.length) {
     h += '<div class="cast-sec">' + esc(T('Posa-hi una ràdio')) + '</div><div class="ctl-rd">';
