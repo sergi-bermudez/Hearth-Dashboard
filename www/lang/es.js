@@ -1,5 +1,6 @@
 /* Hearth · Español. Clau: text en català; valor: traducció. */
 TR.es = {
+"Els titulars passen en una cinta a baix de la pantalla d'inici, com als telediaris. Tocant la cinta es veuen tots i se'n pot obrir qualsevol.": "Los titulares pasan en una cinta en la parte de abajo de la pantalla de inicio, como en los telediarios. Tocando la cinta se ven todos y se puede abrir cualquiera.",
 "Des de {1}": "Desde {1}",
 "Escolta-ho aquí": "Escúchalo aquí",
 "Porta-ho aquí": "Tráelo aquí",

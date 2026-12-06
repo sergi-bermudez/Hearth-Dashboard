@@ -1,5 +1,6 @@
 /* Hearth · Português. Clau: text en català; valor: traducció. */
 TR.pt = {
+"Els titulars passen en una cinta a baix de la pantalla d'inici, com als telediaris. Tocant la cinta es veuen tots i se'n pot obrir qualsevol.": "Os títulos passam numa faixa na parte de baixo do ecrã inicial, como nos telejornais. Tocando na faixa veem-se todos e pode abrir-se qualquer um.",
 "Des de {1}": "De {1}",
 "Escolta-ho aquí": "Ouvir aqui",
 "Porta-ho aquí": "Trazer para aqui",

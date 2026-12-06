@@ -1,5 +1,6 @@
 /* Hearth · English. Clau: text en català; valor: traducció. */
 TR.en = {
+"Els titulars passen en una cinta a baix de la pantalla d'inici, com als telediaris. Tocant la cinta es veuen tots i se'n pot obrir qualsevol.": "Headlines scroll in a ticker at the bottom of the home screen, like on TV news. Tap the ticker to see them all and open any of them.",
 "Des de {1}": "From {1}",
 "Escolta-ho aquí": "Listen here",
 "Porta-ho aquí": "Bring it here",

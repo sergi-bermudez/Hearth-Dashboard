@@ -167,7 +167,10 @@ if (!window.__casa) (function () {
             const l = window.__casaResp;
             let op = '';
             try { op = (/operationName=([^&]+)/.exec(url) || [])[1] || (init && init.body && JSON.parse(init.body).operationName) || ''; } catch (e) {}
-            l.push({ t: Date.now(), url: url, op: op, j: j });
+            // el que s'ha demanat (p. ex. el text de la cerca), per no confondre una resposta vella amb la nova
+            let v = '';
+            try { v = decodeURIComponent(url) + ' ' + (init && typeof init.body === 'string' ? init.body : ''); } catch (e) { v = url; }
+            l.push({ t: Date.now(), url: url, op: op, j: j, v: v.toLowerCase() });
             if (l.length > 30) l.shift();
           }).catch(() => {})).catch(() => {});
         }
@@ -187,10 +190,13 @@ if (!window.__casa) (function () {
       const inici = Date.now();
       await this.navega('/search/' + encodeURIComponent(text));
       let o = null;
+      // només les respostes d'aquesta cerca (porten el text); si no se'n reconeix cap en 6 s, qualsevol de nova
+      const clau = JSON.stringify(text.toLowerCase()).slice(1, -1);
       for (let i = 0; i < 40; i++) {
         await espera(250);
         for (const r of window.__casaResp) {
           if (r.t < inici) continue;
+          if (i < 24 && r.v && r.v.indexOf(clau) < 0 && r.v.indexOf(text.toLowerCase()) < 0) continue;
           if (/search/i.test(r.op + r.url) || (r.j && r.j.data && r.j.data.searchV2)) {
             o = this.extreu(r.j);
             if (o.cancons.length + o.albums.length + o.llistes.length > 0) break;

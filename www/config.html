@@ -356,9 +356,8 @@ body{background:#000}
 
   <div class="sec" id="s-noticies">
     <h2>Notícies</h2>
-    <div class="desc">Els titulars surten a la pantalla d'inici, amb la seva foto, i es van passant. Tocant-ne un s'obre la notícia; amb el botó de la llista es veuen totes.</div>
+    <div class="desc">Els titulars passen en una cinta a baix de la pantalla d'inici, com als telediaris. Tocant la cinta es veuen tots i se'n pot obrir qualsevol.</div>
     <label class="check"><input type="checkbox" id="nt-on" onchange="desaNot()">Mostra les notícies a la pantalla d'inici</label>
-    <div class="fila"><label>Mida</label><select id="nt-mida" class="sel" onchange="desaNot()"><option value="1x1">Petita (1×1)</option><option value="2x1">Ampla (2×1)</option><option value="2x2">Gran (2×2)</option></select></div>
     <div id="nt-llista" class="llista" style="margin:6px 0 14px"></div>
     <div class="fila"><label>Nom</label><input type="text" id="nt-nom" placeholder="p. ex. Diário de Notícias"></div>
     <div class="fila"><label>Adreça</label><input type="url" id="nt-u" placeholder="https://… (el canal RSS o la web del diari)"></div>
@@ -1127,7 +1126,6 @@ function ntFonts(fet) {
 function ntPinta() {
   if (!C.aj) return;
   $('nt-on').checked = C.aj.noticies !== false;
-  $('nt-mida').value = C.aj.noticiesMida || '2x1';
   ntFonts(function (l) {
     var h = '';
     for (var i = 0; i < l.length; i++) h += '<div class="el"><label class="check" style="-webkit-flex:1;flex:1;margin:0"><input type="checkbox"' + (l[i].on !== false ? ' checked' : '') + ' onchange="ntOn(' + i + ',this.checked)"><span style="min-width:0"><b style="display:block">' + esc(l[i].nom || l[i].u) + '</b><small class="gris" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(l[i].u) + '</small></span></label><button onclick="ntTreu(' + i + ')">' + esc(T('Treu')) + '</button></div>';
@@ -1148,7 +1146,7 @@ function ntAfegeix() {
 }
 function ntDefecte() { delete C.aj.noticiesFonts; desaDades('ajustos', C.aj, function () { avis(T('Fonts de sèrie')); ntPinta(); if (Casa) Casa.recarrega(); }); }
 function desaNot() {
-  C.aj.noticies = $('nt-on').checked; C.aj.noticiesMida = $('nt-mida').value;
+  C.aj.noticies = $('nt-on').checked;
   desaDades('ajustos', C.aj, function () { avis(T('Desat')); if (Casa) Casa.recarrega(); });
 }
 /* ---------- Temporitzador per dormir ---------- */
