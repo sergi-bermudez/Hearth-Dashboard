@@ -162,6 +162,12 @@ html.sa #dash{top:20px}
 @-webkit-keyframes tk{from{-webkit-transform:translateX(0)}to{-webkit-transform:translateX(-100%)}}
 @keyframes tk{from{transform:translateX(0)}to{transform:translateX(-100%)}}
 html.sense-flex #ticker.on{margin-top:10px}
+#marc #ticker{position:absolute;left:0;right:0;bottom:0;margin:0;border-radius:0;z-index:5;height:46px;background:rgba(0,0,0,.62);box-shadow:none}
+#marc #tk-et,#marc #tk-cinta{line-height:46px}
+#marc #tk-cinta{font-size:18px}
+#marc.amb-tk .hora{bottom:74px}
+#marc.amb-tk #mc-info{bottom:70px}
+#marc.amb-tk .baix{bottom:0;height:50%}
 @media (max-width:600px){ #ticker{height:34px;margin-bottom:10px} #tk-et{line-height:34px;font-size:11px;padding:0 10px} #tk-cinta{line-height:34px;font-size:14px} }
 /* la llista de notícies */
 .nt-fila{display:-webkit-flex;display:flex;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;-webkit-align-items:center;align-items:center}
@@ -1129,6 +1135,20 @@ function notPosa(h) {
   c.style.paddingLeft = '';
 }
 (function () { var c = $('tk-cinta'); if (c) { c.addEventListener('webkitAnimationIteration', function () { notVolta(); }, false); c.addEventListener('animationiteration', function () { notVolta(); }, false); } })();
+/* La mateixa cinta, a baix de tot del marc de fotos */
+function notAlMarc(on) {
+  var t = $('ticker'), m = $('marc');
+  if (!t) return;
+  if (on) {
+    if (!t.className) return;
+    m.appendChild(t); t.className = 'on';
+    m.className += ' amb-tk';
+  } else if (t.parentNode == m) {
+    $('dash').insertBefore(t, $('dock'));
+    m.className = m.className.replace(/ ?amb-tk/g, '');
+    t.className = A.vista == 'dash' ? 'on' : 'on pausa';
+  }
+}
 function notVolta() { if (NOT.pendent) { var h = NOT.pendent; NOT.pendent = null; notPosa(h); } }
 function notObre(i) { var n = NOT.l[i == null ? NOT.i : i]; if (n) { castTanca(); obre('webs', n.u); } }
 function notLlista() {
@@ -2362,6 +2382,7 @@ function obreMarc() {
     MC.ordre = barreja(FO.fotos.slice());
     MC.n = 0;
     $('marc').style.display = 'block';
+    notAlMarc(true);
     rellotge();
     if (TV.canal && TV.mode != 'gran') tvLloc();
     marcSona();
@@ -2442,7 +2463,7 @@ function marcHtml(fs, urls, mides) {
 function marcSeguent() {
   clearTimeout(MC.t);
   var fs = marcFotos(), e = estilPassi(), urls = [], fets = 0, mides = [];
-  $('marc').className = e;
+  $('marc').className = e + ($('ticker').parentNode == $('marc') ? ' amb-tk' : '');
   for (var i = 0; i < fs.length; i++) urls.push(miniUrl('fotos', fs[i][0], e == 'revista' && i > 0 ? 800 : lleuger() ? 1024 : 1600));
   function llest() {
     if (++fets < urls.length || !marcObert()) return;
@@ -2489,6 +2510,7 @@ function infoFoto(f) {
 function tancaMarc() {
   clearTimeout(MC.t);
   $('marc').style.display = 'none';
+  notAlMarc(false);
   $('mc-sona').style.display = 'none';
   $('mc-a').style.backgroundImage = 'none'; $('mc-b').style.backgroundImage = 'none'; $('mc-a').innerHTML = ''; $('mc-b').innerHTML = ''; MC.perData = null;
   $('mc-a').className = 'capa'; $('mc-b').className = 'capa';
