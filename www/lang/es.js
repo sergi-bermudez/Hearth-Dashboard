@@ -1,5 +1,14 @@
 /* Hearth · Español. Clau: text en català; valor: traducció. */
 TR.es = {
+"So de l'aparell": "Sonido del aparato",
+"Ventilador automàtic": "Ventilador automático",
+"Càrrega màxima": "Carga máxima",
+"Apagar l'aparell si no es fa servir": "Apagar el aparato si no se usa",
+"Apagar la sortida AC sense ús": "Apagar la salida AC sin uso",
+"Apagar la sortida 12 V sense ús": "Apagar la salida 12 V sin uso",
+"Mai": "Nunca",
+"{1} cicles": "{1} ciclos",
+"Mida de la caixa": "Tamaño de la caja",
 "Bateria {1}": "Batería {1}",
 "Nom del grup": "Nombre del grupo",
 "+ Grup": "+ Grupo",

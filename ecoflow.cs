@@ -256,21 +256,34 @@ public static class EcoFlow
             o["temp"] = Num(N("bmsMaster.temp"));
             o["max"] = Num(N("bmsMaster.maxChargeSoc"));
             o["ac"] = Num(N("inv.cfgAcEnabled")); o["dc"] = Num(N("pd.carSwitch")); o["xboost"] = Num(N("inv.cfgAcXboost"));
+            // configuracio: so (0 = activat a l'aparell), ventilador automatic (1), apagats per inactivitat (minuts)
+            double bp = N("pd.beepState"), fm = N("inv.cfgFanMode");
+            o["beep"] = double.IsNaN(bp) ? null : (object)(bp == 0 ? 1 : 0);
+            o["fan"] = double.IsNaN(fm) ? null : (object)(fm == 1 ? 1 : 0);
+            o["standby"] = Num(N("pd.standByMode")); o["acStandby"] = Num(N("inv.cfgStandbyMin")); o["dcStandby"] = Num(N("pd.carDelayOffMin"));
+            o["ciclesBat"] = Num(N("bmsMaster.cycles"));
             CasaServidor.Json(res, o);
             return;
         }
         if (nom == "ordre")
         {
-            string o = CasaServidor.Q(q, "o"); int v = CasaServidor.Q(q, "v") == "1" ? 1 : 0;
-            Dictionary<string, object> ps; string clau;
+            string o = CasaServidor.Q(q, "o"); int v; int.TryParse(CasaServidor.Q(q, "v"), out v);
+            Dictionary<string, object> ps; string clau; object nou = v;
+            // les ordres del River Max (les mateixes que fa l'app)
             if (o == "ac") { ps = CasaServidor.Dic("id", 66, "enabled", v); clau = "inv.cfgAcEnabled"; }
             else if (o == "dc") { ps = CasaServidor.Dic("id", 34, "enabled", v); clau = "pd.carSwitch"; }
             else if (o == "xboost") { ps = CasaServidor.Dic("id", 66, "xboost", v); clau = "inv.cfgAcXboost"; }
+            else if (o == "beep") { ps = CasaServidor.Dic("id", 38, "enabled", v == 1 ? 0 : 1); clau = "pd.beepState"; nou = v == 1 ? 0 : 1; }
+            else if (o == "fan") { ps = CasaServidor.Dic("id", 73, "fanMode", v == 1 ? 1 : 3); clau = "inv.cfgFanMode"; nou = v == 1 ? 1 : 3; }
+            else if (o == "maxsoc") { v = Math.Max(30, Math.Min(100, v)); ps = CasaServidor.Dic("id", 49, "maxChgSoc", v); clau = "bmsMaster.maxChargeSoc"; nou = v; }
+            else if (o == "standby") { ps = CasaServidor.Dic("id", 33, "standByMode", v); clau = "pd.standByMode"; }
+            else if (o == "acstandby") { ps = CasaServidor.Dic("id", 153, "standByMins", v); clau = "inv.cfgStandbyMin"; }
+            else if (o == "dcstandby") { ps = CasaServidor.Dic("cmdSet", 32, "id", 84, "carDelayOffMin", v); clau = "pd.carDelayOffMin"; }
             else { CasaServidor.Error(res, 400, "ordre"); return; }
             string u; lock (lk) u = usuari;
             try { Publica("/app/" + u + "/" + S(a, "sn").Trim().ToUpperInvariant() + "/thing/property/set", CasaServidor.Dic("moduleType", 0, "operateType", "TCP", "params", ps)); }
             catch (Exception e) { CasaServidor.Error(res, 503, e.Message); return; }
-            lock (lk) estat[clau] = v;
+            lock (lk) estat[clau] = nou;
             CasaServidor.Json(res, CasaServidor.Dic("ok", true));
             return;
         }

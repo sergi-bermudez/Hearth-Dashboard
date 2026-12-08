@@ -114,6 +114,9 @@ html.sense-flex .ef-fl div{display:inline-block;width:32%}
 .ap.camit .mides,.ap.efit .mides{bottom:10px;left:10px;right:10px}
 /* EcoFlow amb les mateixes mides que les caixes de Tuya: petita (bateria), mitjana (bateria i dades), gran (tot) */
 .ap.efit>.c{overflow:hidden}
+.ap.efit .inf{right:8px}
+.efc .acp{font-size:12px;font-weight:700;margin-top:6px;color:#8d95a1}
+.efc .acp.on{color:#30d158}
 .efc .bt{width:54px;height:28px;border:2px solid rgba(255,255,255,.75);border-radius:7px;position:relative;padding:2px}
 .efc .bt:after{content:'';position:absolute;right:-6px;top:8px;width:3px;height:8px;border-radius:0 2px 2px 0;background:rgba(255,255,255,.75)}
 .efc .bt i{display:block;height:100%;border-radius:4px;background:#30d158}
@@ -294,7 +297,7 @@ function carrega(fresc) {
     CA.l = l || []; CA.err = null;
     if (!CA.edita) pinta();
     carregaSpecs();
-    if (CA.det) pintaDet();
+    if (CA.det && CA.det != 'ef') pintaDet();
     CA.t = setTimeout(carrega, 6000);
   }, function (st, txt) {
     var m = ''; try { m = JSON.parse(txt).error; } catch (e) { }
@@ -342,7 +345,7 @@ function pinta() {
   for (k = 0; k < l.length; k++) {
     var x = l[k];
     if (x.indexOf('g:') == 0) h += grupHtml(x);
-    else if (x == 'ef') h += '<div class="ap efit m-' + (CA.mides.ef || 'm') + (CA.edita ? ' ed' : '') + '" data-id="ef"><div class="c">' + midesHtml('ef', CA.mides.ef || 'm') + '<div id="ef-it">' + efHtml(CA.mides.ef || 'm') + '</div></div></div>';
+    else if (x == 'ef') h += '<div class="ap efit m-' + (CA.mides.ef || 'm') + (CA.edita ? ' ed' : '') + '" data-id="ef"><div class="c" onclick="if(!CA.edita)efToca()">' + midesHtml('ef', CA.mides.ef || 'm') + '<button class="inf" onclick="event.stopPropagation();efDet()">i</button><div id="ef-it">' + efHtml(CA.mides.ef || 'm') + '</div></div></div>';
     else if (x.indexOf('c:') == 0) { for (i = 0; i < CM.l.length; i++) if ('c:' + CM.l[i].id == x) h += camItem(i); }
     else { i = trobaDisp(x.substring(2)); if (i >= 0) h += rajola(i); }
   }
@@ -478,6 +481,7 @@ function obreDet(i) {
 }
 function tancaDet() { CA.det = null; $('det').style.display = 'none'; }
 function pintaDet() {
+  if (CA.det == 'ef') return efDetPinta();
   var i = trobaDisp(CA.det);
   if (i < 0) return tancaDet();
   if (Date.now() - CA.ocupat < 3000 && $('detc').innerHTML) return;
@@ -739,20 +743,57 @@ function efHtml(m) {
   var ws = '<div class="ws">↓ <b>' + efW(d.entrada) + '</b> &nbsp;↑ <b>' + efW(d.sortida) + '</b></div>';
   var bts = '<div class="bts2">' + efBoto('ac', 'AC', d.ac) + efBoto('dc', '12 V', d.dc) + efBoto('xboost', 'X-Boost', d.xboost) + '</div>';
   var det = [efTemps(d.min), d.solar ? Tf('Solar {1}', efW(d.solar)) : '', d.acIn ? Tf('Xarxa {1}', efW(d.acIn)) : '', d.acOut ? Tf('AC {1}', efW(d.acOut)) : '', d.usb ? Tf('USB {1}', efW(d.usb)) : '', d.dcOut ? Tf('12 V {1}', efW(d.dcOut)) : '', d.temp == null ? '' : Tf('Bateria {1}', Math.round(d.temp) + '°')].filter(function (x) { return x; });
-  if (m == 'p') return '<div class="efc">' + bat + nom + ws + '</div>';
+  if (m == 'p') return '<div class="efc">' + bat + nom + ws + (d.ac == null ? '' : '<div class="acp' + (d.ac ? ' on' : '') + '">AC · ' + esc(d.ac ? T('Encès') : T('Apagat')) + '</div>') + '</div>';
   if (m == 'm') return '<div class="efc">' + bat + nom + '<div class="dr"><div class="ln"><b>' + efW(d.entrada) + '</b>' + esc(T('Entra')) + '</div><div class="ln"><b>' + efW(d.sortida) + '</b>' + esc(T('Surt')) + '</div><div class="ln">' + esc(det[0] || '') + '</div></div>' + bts + '</div>';
   var h = '';
   for (var i = 0; i < det.length; i++) h += '<div class="ln">' + esc(det[i]) + '</div>';
   return '<div class="efc">' + bat + nom + '<div class="dr"><div class="ln"><b>' + efW(d.entrada) + '</b>' + esc(T('Entra')) + '</div><div class="ln"><b>' + efW(d.sortida) + '</b>' + esc(T('Surt')) + '</div></div><div class="gr2">' + h + '</div>' + bts + (d.connectat ? '' : '<div class="ef-err">' + esc(d.error || T('Reconnectant…')) + '</div>') + '</div>';
 }
+/* tocar la caixa: encén o apaga la sortida AC (com un endoll) */
+function efToca() { var d = EF.d; if (!d || !d.dades) { efDet(); return; } if (d.ac == null) { efDet(); return; } efOrdre('ac', d.ac ? 0 : 1); }
+/* la fitxa: totes les sortides i la configuració del River Max */
+var EF_TEMPS = { standby: [[0, 'Mai'], [30, '30 min'], [60, '1 h'], [120, '2 h'], [360, '6 h'], [720, '12 h']], acStandby: [[0, 'Mai'], [120, '2 h'], [240, '4 h'], [360, '6 h'], [720, '12 h'], [1440, '24 h']], dcStandby: [[0, 'Mai'], [120, '2 h'], [240, '4 h'], [360, '6 h'], [720, '12 h'], [1440, '24 h']] };
+function efDet() { CA.det = 'ef'; CA.graf = null; $('detc').innerHTML = ''; $('det').style.display = 'block'; efDetPinta(); }
+function efDetPinta() {
+  var d = EF.d || {}, h = '', k;
+  if (Date.now() - CA.ocupat < 3000 && $('detc').innerHTML) return;
+  h += '<button class="tanca" onclick="tancaDet()">✕</button><h3>River Max</h3><div class="gris">' + esc(!d.connectat ? (d.error || T('Connectant amb EcoFlow…')) : d.online ? T('Connectat') : T('Desconnectat')) + '</div>';
+  if (d.dades) {
+    h += '<div class="grans"><div class="gv"><b>' + Math.round(d.soc || 0) + '%</b><span>' + esc(T('Bateria')) + '</span></div><div class="gv"><b>' + efW(d.entrada) + '</b><span>' + esc(T('Entra')) + '</span></div><div class="gv"><b>' + efW(d.sortida) + '</b><span>' + esc(T('Surt')) + '</span></div></div>';
+    var det = [efTemps(d.min), d.solar ? Tf('Solar {1}', efW(d.solar)) : '', d.acIn ? Tf('Xarxa {1}', efW(d.acIn)) : '', d.acOut ? Tf('AC {1}', efW(d.acOut)) : '', d.usb ? Tf('USB {1}', efW(d.usb)) : '', d.dcOut ? Tf('12 V {1}', efW(d.dcOut)) : '', d.temp == null ? '' : Tf('Bateria {1}', Math.round(d.temp) + '°'), d.ciclesBat == null ? '' : Tf('{1} cicles', d.ciclesBat)].filter(function (x) { return x; });
+    if (det.length) h += '<div class="gris" style="margin:2px 0 8px">' + esc(det.join(' · ')) + '</div>';
+    h += efFilaSw('ac', 'Sortida AC', d.ac) + efFilaSw('dc', 'Sortida 12 V', d.dc) + efFilaSw('xboost', 'X-Boost', d.xboost) + efFilaSw('beep', 'So de l\'aparell', d.beep) + efFilaSw('fan', 'Ventilador automàtic', d.fan);
+    if (d.max != null) h += '<div class="fl"><span class="k">' + esc(T('Càrrega màxima')) + '</span><span class="v" id="ef-maxv">' + Math.round(d.max) + '%</span><input type="range" min="30" max="100" step="5" value="' + Math.round(d.max) + '" ontouchstart="CA.ocupat=Date.now()" onmousedown="CA.ocupat=Date.now()" oninput="CA.ocupat=Date.now();$(\'ef-maxv\').textContent=this.value+\'%\'" onchange="efOrdre(\'maxsoc\',+this.value)"></div>';
+    h += efFilaT('standby', 'Apagar l\'aparell si no es fa servir', d.standby) + efFilaT('acStandby', 'Apagar la sortida AC sense ús', d.acStandby) + efFilaT('dcStandby', 'Apagar la sortida 12 V sense ús', d.dcStandby);
+  }
+  var md = CA.mides.ef || 'm', ms = [['p', 'Petita'], ['m', 'Mitjana'], ['g', 'Gran']];
+  h += '<div class="fl mides"><span class="k">' + esc(T('Mida de la caixa')) + '</span>';
+  for (k = 0; k < ms.length; k++) h += '<button class="' + (md == ms[k][0] ? 'si' : '') + '" onclick="efMida(\'' + ms[k][0] + '\')">' + esc(T(ms[k][1])) + '</button>';
+  h += '</div>';
+  $('detc').innerHTML = h;
+}
+function efFilaSw(o, nom, v) {
+  if (v == null) return '';
+  return '<div class="fl"><span class="k">' + esc(T(nom)) + '</span><button class="' + (v ? 'si' : '') + '" onclick="efOrdre(\'' + o + '\',' + (v ? 0 : 1) + ')">' + esc(v ? T('Encès') : T('Apagat')) + '</button></div>';
+}
+function efFilaT(o, nom, v) {
+  if (v == null) return '';
+  var l = EF_TEMPS[o], h = '<div class="fl"><span class="k">' + esc(T(nom)) + '</span>', srv = { standby: 'standby', acStandby: 'acstandby', dcStandby: 'dcstandby' }[o];
+  for (var i = 0; i < l.length; i++) h += '<button class="' + (l[i][0] == v ? 'si' : '') + '" onclick="efOrdre(\'' + srv + '\',' + l[i][0] + ',\'' + o + '\')">' + esc(T(l[i][1])) + '</button>';
+  return h + '</div>';
+}
+function efMida(m) { CA.mides.ef = m; post(api('dades', { n: 'casa_mides' }), JSON.stringify(CA.mides), function () { }, errXarxa(T('desar'))); pinta(); efDetPinta(); }
 function efPinta() {
+  if (CA.det == 'ef') efDetPinta();
   var e = $('ef-it'), hi = efHi('ef');
   if (e && hi) { e.innerHTML = efHtml(CA.mides.ef || 'm'); return; }
   if (!!e != hi && !CA.edita && $('cont')) pinta();   /* hi ha d'aparèixer o desaparèixer */
 }
-function efBoto(o, nom, v) { return v == null ? '' : '<button class="' + (v ? 'on' : '') + '" onclick="if(!CA.edita)efOrdre(\'' + o + '\',' + (v ? 0 : 1) + ')">' + esc(nom) + ' · ' + esc(v ? T('Encès') : T('Apagat')) + '</button>'; }
-function efOrdre(o, v) {
-  post(api('ecoflow/ordre', { o: o, v: v }), '', function () { if (EF.d) { EF.d[o] = v; efPinta(); } clearTimeout(EF.t); EF.t = setTimeout(efCarrega, 2500); }, errXarxa(T('controlar l\'EcoFlow')));
+function efBoto(o, nom, v) { return v == null ? '' : '<button class="' + (v ? 'on' : '') + '" onclick="event.stopPropagation();if(!CA.edita)efOrdre(\'' + o + '\',' + (v ? 0 : 1) + ')">' + esc(nom) + ' · ' + esc(v ? T('Encès') : T('Apagat')) + '</button>'; }
+function efOrdre(o, v, clau) {
+  CA.ocupat = 0;
+  if (EF.d) { EF.d[clau || { maxsoc: 'max' }[o] || o] = v; efPinta(); }
+  post(api('ecoflow/ordre', { o: o, v: v }), '', function () { clearTimeout(EF.t); EF.t = setTimeout(efCarrega, 2500); }, function () { avis(T('No s\'ha pogut')); efCarrega(); });
 }
 efCarrega();
 dades('casa_ordre', function (o) { CA.ordre = o && o.length ? o : []; });

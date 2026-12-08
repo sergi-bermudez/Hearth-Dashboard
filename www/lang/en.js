@@ -1,5 +1,14 @@
 /* Hearth · English. Clau: text en català; valor: traducció. */
 TR.en = {
+"So de l'aparell": "Unit sound",
+"Ventilador automàtic": "Automatic fan",
+"Càrrega màxima": "Max charge",
+"Apagar l'aparell si no es fa servir": "Turn the unit off when idle",
+"Apagar la sortida AC sense ús": "Turn AC output off when idle",
+"Apagar la sortida 12 V sense ús": "Turn 12 V output off when idle",
+"Mai": "Never",
+"{1} cicles": "{1} cycles",
+"Mida de la caixa": "Tile size",
 "Bateria {1}": "Battery {1}",
 "Nom del grup": "Group name",
 "+ Grup": "+ Group",
