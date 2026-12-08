@@ -1,5 +1,6 @@
 /* Hearth · Português. Clau: text en català; valor: traducció. */
 TR.pt = {
+"Edita": "Editar",
 "Per veure la bateria del River Max (i altres EcoFlow de la mateixa generació) a Casa, i encendre o apagar les sortides. Es fa amb el correu i la contrasenya de l'app EcoFlow, com l'app mateixa; no és una connexió oficial i EcoFlow la pot canviar.": "Para ver a bateria do River Max (e outros EcoFlow da mesma geração) em Casa, e ligar ou desligar as saídas. Usa o email e a palavra-passe da app EcoFlow, como a própria app; não é uma ligação oficial e a EcoFlow pode alterá-la.",
 "Correu": "Email",
 "Número de sèrie": "Número de série",

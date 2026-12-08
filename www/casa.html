@@ -88,6 +88,21 @@ html.sense-flex .ef-fl div{display:inline-block;width:32%}
 #camg .tn{position:absolute;left:16px;bottom:14px;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:10px;font-weight:600}
 @media (orientation:portrait) and (max-width:600px){ .cam{width:100%} }
 .ap.m-m,.ap.m-g{width:50%}
+/* mode d'edició: les caixes es mouen arrossegant-les i es tria la mida */
+.ap.ed .c{-webkit-animation:tremola .32s ease-in-out infinite alternate;animation:tremola .32s ease-in-out infinite alternate;cursor:move}
+.ap.ed:nth-child(2n) .c{-webkit-animation-delay:.16s;animation-delay:.16s}
+@-webkit-keyframes tremola{from{-webkit-transform:rotate(-.8deg)}to{-webkit-transform:rotate(.8deg)}}
+@keyframes tremola{from{transform:rotate(-.8deg)}to{transform:rotate(.8deg)}}
+.ap.ed input[type=range],.ap.ed .bts,.ap.ed .inf,.ap.ed .fav{display:none}
+.ap .mides{display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:3;text-align:center}
+.ap.ed .mides{display:block}
+.ap.ed{-ms-touch-action:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ap .mides button{display:inline-block;width:30%;margin:0 1%;padding:7px 0;border-radius:11px;font-size:13px;font-weight:700;background:rgba(0,0,0,.35);color:#fff}
+.ap .mides button.si{background:#0a84ff}
+.ap.arr .c{opacity:.25;-webkit-animation:none;animation:none}
+#fantasma{position:fixed;z-index:50;pointer-events:none;opacity:.92;-webkit-transform:scale(1.06);transform:scale(1.06);box-shadow:0 18px 40px rgba(0,0,0,.5);border-radius:20px}
+#fantasma .c{-webkit-animation:none;animation:none}
+#b-ed.si{background:#0a84ff;color:#fff}
 .ap.m-g .c{height:312px}
 .ap .mes{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin-top:8px;font-size:13px}
 .ap .mes div{width:50%;padding:2px 8px 2px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -105,7 +120,7 @@ html.sense-flex .ef-fl div{display:inline-block;width:32%}
 </head>
 <body>
 <div id="pag">
-  <div class="capc"><h1>Casa</h1></div>
+  <div class="capc"><h1>Casa</h1><button id="b-ed" onclick="edita()">Edita</button></div>
   <div class="esc" id="esc"></div>
   <div id="ef"></div>
   <div id="cont"><div class="gris">Carregant…</div></div>
@@ -126,7 +141,7 @@ var ICA = {
 };
 var GRUPS_CAT = [['llum', 'Llums', ['dj', 'dd', 'fwd', 'tgq', 'xdd', 'dc', 'tyndj', 'gyd']], ['endoll', 'Endolls i interruptors', ['cz', 'pc', 'kg', 'tdq', 'dlq', 'qjdcz']], ['persiana', 'Persianes i cortines', ['cl', 'clkg', 'mc']], ['clima', 'Clima', ['wk', 'kt', 'qn', 'rs', 'fs', 'kj', 'cs', 'wkf']], ['sensor', 'Sensors', ['wsdcg', 'mcs', 'pir', 'ywbj', 'rqbj', 'sj', 'co2bj', 'pm2.5', 'hjjcy', 'ldcg']]];
 var INTERRUPTORS = ['switch_led', 'switch', 'switch_1', 'switch_2', 'switch_3', 'switch_4', 'switch_usb1', 'led_switch'];
-var CA = { l: [], fav: [], t: null, ocupat: 0, sp: {}, det: null, graf: null, punts: null, mides: {}, hist: {} };
+var CA = { l: [], fav: [], ordre: [], edita: false, t: null, ocupat: 0, sp: {}, det: null, graf: null, punts: null, mides: {}, hist: {} };
 
 function tipus(d) {
   for (var i = 0; i < GRUPS_CAT.length; i++) if (GRUPS_CAT[i][2].indexOf(d.cat) >= 0) return GRUPS_CAT[i][0];
@@ -249,7 +264,7 @@ function carrega(fresc) {
   if (Date.now() - CA.ocupat < 3000) { CA.t = setTimeout(carrega, 3000); return; }
   getJson(api('tuya/dispositius', fresc ? { fresc: 1 } : {}), function (l) {
     CA.l = l || []; CA.err = null;
-    pinta();
+    if (!CA.edita) pinta();
     carregaSpecs();
     if (CA.det) pintaDet();
     CA.t = setTimeout(carrega, 6000);
@@ -260,27 +275,89 @@ function carrega(fresc) {
     CA.t = setTimeout(carrega, 20000);
   });
 }
-function pinta() {
-  var grups = {}, i, d, h = '';
-  var favs = [];
-  for (i = 0; i < CA.l.length; i++) {
-    d = CA.l[i];
-    if (CA.fav.indexOf(d.id) >= 0) favs.push(i);
-    var t = tipus(d);
-    (grups[t] = grups[t] || []).push(i);
-  }
-  h += camHtml();
-  if (favs.length) h += '<h2 class="g">★ ' + T('Preferits') + '</h2><div class="rj">' + favs.map(rajola).join('') + '</div>';
+/* Una sola graella, en l'ordre que s'hagi triat (els aparells nous, al final, agrupats per tipus) */
+function ordreIdx() {
+  var r = [], vist = {}, i, k, d;
+  for (k = 0; k < CA.ordre.length; k++) { i = trobaDisp(CA.ordre[k]); if (i >= 0 && !vist[i]) { r.push(i); vist[i] = 1; } }
+  var grups = {};
+  for (i = 0; i < CA.l.length; i++) if (!vist[i]) { d = CA.l[i]; var t = tipus(d); (grups[t] = grups[t] || []).push(i); }
   var ordre = GRUPS_CAT.concat([['altre', 'Altres', []]]);
-  for (i = 0; i < ordre.length; i++) {
-    var g = grups[ordre[i][0]];
-    if (!g) continue;
-    h += '<h2 class="g">' + esc(T(ordre[i][1])) + '</h2><div class="rj">' + g.map(rajola).join('') + '</div>';
-  }
-  $('cont').innerHTML = h || '<div class="gris">' + T('No hi ha cap aparell.') + '</div>';
+  for (k = 0; k < ordre.length; k++) if (grups[ordre[k][0]]) r = r.concat(grups[ordre[k][0]]);
+  return r;
+}
+function pinta() {
+  var h = camHtml(), l = ordreIdx();
+  h += '<div class="rj" id="rj">' + l.map(rajola).join('') + '</div>';
+  $('cont').innerHTML = CA.l.length || CM.l.length ? h : '<div class="gris">' + T('No hi ha cap aparell.') + '</div>';
   camRefresca();
   grafsCaixes();
 }
+/* ---------- Edita: moure i canviar la mida ---------- */
+function edita() {
+  CA.edita = !CA.edita;
+  $('b-ed').className = CA.edita ? 'si' : '';
+  $('b-ed').textContent = T(CA.edita ? 'Fet' : 'Edita');
+  if (!CA.edita) {
+    var ns = $('rj') ? $('rj').querySelectorAll('.ap') : [], o = [];
+    for (var i = 0; i < ns.length; i++) o.push(ns[i].getAttribute('data-id'));
+    CA.ordre = o;
+    post(api('dades', { n: 'casa_ordre' }), JSON.stringify(o), function () { }, errXarxa(T('desar')));
+    post(api('dades', { n: 'casa_mides' }), JSON.stringify(CA.mides), function () { }, errXarxa(T('desar')));
+  }
+  pinta();
+}
+function midaEd(id, m) {
+  if (m == 'p') delete CA.mides[id]; else CA.mides[id] = m;
+  /* es conserva l'ordre que hi ha a la pantalla */
+  var ns = $('rj').querySelectorAll('.ap'), o = [];
+  for (var i = 0; i < ns.length; i++) o.push(ns[i].getAttribute('data-id'));
+  CA.ordre = o;
+  pinta();
+}
+/* arrossegar (dit o ratolí): la caixa segueix el dit i les altres li fan lloc */
+var AR = null;
+function arPunt(e) { var t = e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0] || e; return { x: t.clientX, y: t.clientY }; }
+function arInici(e) {
+  if (!CA.edita) return;
+  var el = e.target;
+  while (el && el != document && !(el.className && /\bap\b/.test(el.className))) { if (el.tagName == 'BUTTON') return; el = el.parentNode; }
+  if (!el || el == document) return;
+  var p = arPunt(e), r = el.getBoundingClientRect();
+  if (e.type == 'mousedown') e.preventDefault();
+  AR = { el: el, x0: p.x, y0: p.y, dx: p.x - r.left, dy: p.y - r.top, w: r.width, h: r.height, mou: false };
+}
+function arMou(e) {
+  if (!AR) return;
+  var p = arPunt(e);
+  if (!AR.mou) {
+    if (Math.abs(p.x - AR.x0) + Math.abs(p.y - AR.y0) < 8) return;
+    AR.mou = true;
+    var f = AR.el.cloneNode(true); f.id = 'fantasma'; f.className = f.className.replace(/ ?ed\b/, '');
+    f.style.width = AR.w + 'px'; f.style.height = AR.h + 'px';
+    document.body.appendChild(f); AR.f = f;
+    AR.el.className += ' arr';
+  }
+  e.preventDefault();
+  AR.f.style.left = (p.x - AR.dx) + 'px'; AR.f.style.top = (p.y - AR.dy) + 'px';
+  if (p.y < 70) window.scrollBy(0, -14); else if (p.y > window.innerHeight - 70) window.scrollBy(0, 14);
+  var sota = document.elementFromPoint(p.x, p.y);
+  while (sota && sota != document && !(sota.className && /\bap\b/.test(sota.className))) sota = sota.parentNode;
+  if (!sota || sota == document || sota == AR.el || sota.parentNode != AR.el.parentNode) return;
+  var r = sota.getBoundingClientRect(), abans = p.x < r.left + r.width / 2;
+  sota.parentNode.insertBefore(AR.el, abans ? sota : sota.nextSibling);
+}
+function arFi() {
+  if (!AR) return;
+  if (AR.mou) { AR.el.className = AR.el.className.replace(/ ?arr/g, ''); if (AR.f && AR.f.parentNode) AR.f.parentNode.removeChild(AR.f); }
+  AR = null;
+}
+document.addEventListener('touchstart', arInici, false);
+document.addEventListener('touchmove', arMou, { passive: false });
+document.addEventListener('touchend', arFi, false);
+document.addEventListener('touchcancel', arFi, false);
+document.addEventListener('mousedown', arInici, false);
+document.addEventListener('mousemove', arMou, false);
+document.addEventListener('mouseup', arFi, false);
 function rajola(i) {
   var d = CA.l[i], sw = interruptor(d), on = sw && d.estat[sw], b = brillantor(d), t = tipus(d), fav = CA.fav.indexOf(d.id) >= 0, extra = '';
   if (b && sw) extra = '<input type="range" min="' + b.min + '" max="' + b.max + '" value="' + d.estat[b.codi] + '" onclick="event.stopPropagation()" ontouchstart="event.stopPropagation();CA.ocupat=Date.now()" onchange="brillo(' + i + ',this.value)">';
@@ -289,7 +366,8 @@ function rajola(i) {
   /* mitjana: a la meitat dreta, la gràfica (sensors) o unes quantes lectures; gran: lectures i gràfica a sota */
   if (m == 'm' && d.online) mes = gc && !extra ? '<canvas class="gc dr" data-id="' + esc(d.id) + '" data-c="' + gc + '"></canvas>' : mesDades(d, 5);
   if (m == 'g' && d.online) { mes = mesDades(d, 10); if (gc && !extra) mes += '<canvas class="gc" data-id="' + esc(d.id) + '" data-c="' + gc + '"></canvas>'; }
-  return '<div class="ap m-' + m + (on ? ' on' : '') + (d.online ? '' : ' off-line') + '"><div class="c" onclick="toca(' + i + ')">' +
+  var mides = '<div class="mides">' + [['p', 'P'], ['m', 'M'], ['g', 'G']].map(function (x) { return '<button class="' + (m == x[0] ? 'si' : '') + '" onclick="event.stopPropagation();midaEd(\'' + esc(d.id) + '\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
+  return '<div class="ap m-' + m + (on ? ' on' : '') + (d.online ? '' : ' off-line') + (CA.edita ? ' ed' : '') + '" data-id="' + esc(d.id) + '"><div class="c" onclick="if(!CA.edita)toca(' + i + ')">' + mides +
     svg(ICA[t] || ICA.altre) + (sw ? '<button class="inf" onclick="event.stopPropagation();obreDet(' + i + ')">i</button>' : '') + '<button class="fav' + (fav ? ' si' : '') + '" onclick="event.stopPropagation();canviaFav(' + i + ')">' + svg(ICA.estrella) + '</button>' +
     '<div class="nm">' + esc(d.nom) + '</div>' + lecturaGran(d) + '<div class="es">' + esc(textEstat(d)) + '</div>' + mes + extra + '</div></div>';
 }
@@ -596,6 +674,7 @@ function efOrdre(o, v) {
   post(api('ecoflow/ordre', { o: o, v: v }), '', function () { if (EF.d) { EF.d[o] = v; efPinta(); } clearTimeout(EF.t); EF.t = setTimeout(efCarrega, 2500); }, errXarxa(T('controlar l\'EcoFlow')));
 }
 efCarrega();
+dades('casa_ordre', function (o) { CA.ordre = o && o.length ? o : []; });
 dades('casa_fav', function (f) { CA.fav = f || []; dades('casa_mides', function (m) { CA.mides = m && typeof m == 'object' && !m.length ? m : {}; carrega(); escenes(); camCarrega(); }); });
 </script>
 </body>

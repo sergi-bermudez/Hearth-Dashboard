@@ -2802,7 +2802,7 @@ var CF = { ids: [], l: [], t: null };
 var INTERR = ['switch_led', 'switch', 'switch_1', 'switch_2', 'switch_3', 'switch_4', 'led_switch'];
 function casaCarrega() {
   clearTimeout(CF.t);
-  if (!A.ajustos.tuya) return;
+  if (!permesa('casa')) return;
   dades('casa_fav', function (f) {
     CF.ids = f || [];
     if (!CF.ids.length) { CF.l = []; pintaRapid(); return; }
@@ -2813,8 +2813,10 @@ function casaCarrega() {
         for (var k = 0; k < INTERR.length; k++) if (typeof l[i].estat[INTERR[k]] == 'boolean') { sw = INTERR[k]; break; }
         r.push({ id: l[i].id, nom: l[i].nom, sw: sw, on: sw ? l[i].estat[sw] : false });
       }
+      /* en l'ordre en què s'han marcat */
+      r.sort(function (a, b) { return CF.ids.indexOf(a.id) - CF.ids.indexOf(b.id); });
       CF.l = r;
-      if (A.vista == 'dash') { pintaRapid(); pintaSona(); }
+      pintaRapid(); if (A.vista == 'dash') pintaSona();
     }, function () { });
   });
   CF.t = setTimeout(casaCarrega, A.vista == 'dash' ? 30000 : 120000);
