@@ -406,6 +406,130 @@ public static class Webs
         "return mig(p)+'|'+(b&&vis(b)?mig(b):'');})()";
 
     // Una camera: el retall segueix el video (el mes gran de la pagina), sigui on sigui, encara que la web canvi\u00ef de disseny
+    // ---------- Directe d'una camera com a video (nomes quan es demana "Stream") ----------
+    // L'Edge envia els fotogrames de la pagina (Page.startScreencast; si no n'envia, captures); se'n passen 10 per segon a
+    // ffmpeg, que retalla el video de la camera i en fa HLS (com un canal de tele: es pot mirar a qualsevol aparell i enviar
+    // a la tele). Es para sol quan fa 45 s que ningu el mira (les cameres solars gasten bateria mentre el directe es obert).
+    class Directe { public string Id, Dir; public System.Diagnostics.Process P; public Captura C; public byte[] Darrer; public DateTime DarrerQuan = DateTime.MinValue, Vist = DateTime.Now; public bool Viu = true; public int Sessio = -1; }
+    static readonly Dictionary<string, Directe> directes = new Dictionary<string, Directe>();
+
+    static Directe IniciaDirecte(string id)
+    {
+        lock (lk)
+        {
+            Directe ja;
+            if (directes.TryGetValue(id, out ja) && ja.Viu && ja.P != null && !ja.P.HasExited) { ja.Vist = DateTime.Now; return ja; }
+        }
+        string ff = SoPC.RutaFfmpeg();
+        if (ff == null) throw new Exception("Falta ffmpeg.exe");
+        Captura c = Obre(id);
+        try { Imatge(id, false, 300); } catch { }   // engega el directe de la web i busca on es el video
+        Directe d = new Directe(); d.Id = id; d.C = c;
+        d.Dir = Path.Combine(Path.Combine(CasaServidor.DirDades, "cam-hls"), id);
+        try { if (Directory.Exists(d.Dir)) Directory.Delete(d.Dir, true); } catch { }
+        Directory.CreateDirectory(d.Dir);
+        int x, y, w, h;
+        lock (c.Lk) { x = (int)c.Cx; y = (int)c.Cy; w = (int)c.Cw; h = (int)c.Ch; if (!c.Retall) { x = 0; y = 0; w = c.W; h = c.H; } }
+        w -= w % 2; h -= h % 2;
+        string args = "-nostdin -loglevel error -f image2pipe -c:v mjpeg -framerate 10 -i - " +
+            "-vf \"crop=" + w + ":" + h + ":" + x + ":" + y + ",scale='min(1280,iw)':-2\" -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 20 -sc_threshold 0 -an " +
+            "-f hls -hls_time 2 -hls_list_size 5 -hls_flags delete_segments+omit_endlist -hls_segment_filename \"" + Path.Combine(d.Dir, "s%05d.ts") + "\" \"" + Path.Combine(d.Dir, "index.m3u8") + "\"";
+        System.Diagnostics.ProcessStartInfo si = new System.Diagnostics.ProcessStartInfo(ff, args);
+        si.UseShellExecute = false; si.CreateNoWindow = true; si.RedirectStandardInput = true; si.RedirectStandardError = true;
+        d.P = System.Diagnostics.Process.Start(si);
+        d.P.ErrorDataReceived += delegate (object o, System.Diagnostics.DataReceivedEventArgs e) { if (!string.IsNullOrEmpty(e.Data)) Console.WriteLine("  Camera (directe): " + e.Data); };
+        d.P.BeginErrorReadLine();
+        // els fotogrames de l'Edge (es confirmen fora del fil que els llegeix)
+        c.Pag.Esdeveniment = delegate (string m, Dictionary<string, object> pr)
+        {
+            if (m != "Page.screencastFrame" || pr == null) return;
+            try { d.Darrer = Convert.FromBase64String((string)pr["data"]); d.DarrerQuan = DateTime.Now; } catch { }
+            object sid = pr.ContainsKey("sessionId") ? pr["sessionId"] : 0;
+            ThreadPool.QueueUserWorkItem(delegate { try { c.Pag.Envia("Page.screencastFrameAck", CasaServidor.Dic("sessionId", sid), 3000); } catch { } });
+        };
+        try { c.Pag.Envia("Page.startScreencast", CasaServidor.Dic("format", "jpeg", "quality", 80, "everyNthFrame", 1), 5000); } catch { }
+        lock (lk) directes[id] = d;
+        Thread t = new Thread(delegate () { Bomba(d); });
+        t.IsBackground = true; t.Start();
+        return d;
+    }
+
+    static void Bomba(Directe d)
+    {
+        Stream entrada = d.P.StandardInput.BaseStream;
+        DateTime revisa = DateTime.Now, captura = DateTime.MinValue;
+        try
+        {
+            while (d.Viu && !d.P.HasExited)
+            {
+                DateTime t0 = DateTime.Now;
+                if ((t0 - d.Vist).TotalSeconds > 45) break;
+                d.C.Vist = t0; d.C.Aparcada = false;
+                // si l'Edge no envia fotogrames (finestra amagada...), una captura cada mig segon
+                if ((t0 - d.DarrerQuan).TotalMilliseconds > 1000 && (t0 - captura).TotalMilliseconds > 500)
+                {
+                    captura = t0;
+                    try { Dictionary<string, object> r = d.C.Pag.Envia("Page.captureScreenshot", CasaServidor.Dic("format", "jpeg", "quality", 80), 5000); d.Darrer = Convert.FromBase64String((string)r["data"]); } catch { }
+                }
+                // de tant en tant, que la web continui al directe (tornar-hi si ha sortit)
+                if ((t0 - revisa).TotalSeconds > 8) { revisa = t0; try { Imatge(d.Id, false, 300); } catch { } }
+                byte[] b = d.Darrer;
+                if (b != null) { entrada.Write(b, 0, b.Length); entrada.Flush(); }
+                int falta = 100 - (int)(DateTime.Now - t0).TotalMilliseconds;
+                if (falta > 0) Thread.Sleep(falta);
+            }
+        }
+        catch (Exception e) { Console.WriteLine("  Camera (directe): " + e.Message); }
+        AturaDirecte(d);
+    }
+
+    static void AturaDirecte(Directe d)
+    {
+        d.Viu = false;
+        lock (lk) { Directe a; if (directes.TryGetValue(d.Id, out a) && a == d) directes.Remove(d.Id); }
+        try { d.C.Pag.Esdeveniment = null; d.C.Pag.Envia("Page.stopScreencast", null, 3000); } catch { }
+        try { d.P.StandardInput.Close(); } catch { }
+        try { if (!d.P.WaitForExit(3000)) d.P.Kill(); } catch { }
+        try { Directory.Delete(d.Dir, true); } catch { }
+    }
+
+    static void ServeixDirecte(string id, string f, HttpListenerResponse res)
+    {
+        Directe d = IniciaDirecte(id);
+        d.Vist = DateTime.Now;
+        if (f == "" || f == "index.m3u8")
+        {
+            // la primera vegada s'espera que hi hagi un parell de trossos
+            string pl = Path.Combine(d.Dir, "index.m3u8");
+            for (int i = 0; i < 80; i++)
+            {
+                if (File.Exists(pl)) { string t0 = ""; try { t0 = File.ReadAllText(pl); } catch { } if (System.Text.RegularExpressions.Regex.Matches(t0, "\\.ts").Count >= 2) break; }
+                if (d.P.HasExited) throw new Exception("No s'ha pogut fer el directe de la camera");
+                Thread.Sleep(150);
+            }
+            string t = File.ReadAllText(pl);
+            StringBuilder sb = new StringBuilder();
+            foreach (string l in t.Replace("\r", "").Split('\n'))
+            {
+                if (l.Length > 0 && !l.StartsWith("#")) sb.Append("stream?id=" + Uri.EscapeDataString(id) + "&f=" + Uri.EscapeDataString(l.Trim()) + "\n");
+                else sb.Append(l + "\n");
+            }
+            byte[] b = Encoding.UTF8.GetBytes(sb.ToString());
+            res.ContentType = "application/vnd.apple.mpegurl";
+            res.AddHeader("Cache-Control", "no-cache, no-store");
+            res.ContentLength64 = b.Length;
+            res.OutputStream.Write(b, 0, b.Length);
+            return;
+        }
+        if (!System.Text.RegularExpressions.Regex.IsMatch(f, "^s\\d+\\.ts$")) { CasaServidor.Error(res, 400, "tros"); return; }
+        string fit = Path.Combine(d.Dir, f);
+        if (!File.Exists(fit)) { CasaServidor.Error(res, 404, "tros"); return; }
+        byte[] seg = File.ReadAllBytes(fit);
+        res.ContentType = "video/mp2t";
+        res.ContentLength64 = seg.Length;
+        res.OutputStream.Write(seg, 0, seg.Length);
+    }
+
     static void BuscaVideo(Captura c)
     {
         c.Buscat = DateTime.Now;
@@ -558,7 +682,8 @@ public static class Webs
                         if (!int.TryParse(CasaServidor.Q(q, "min"), out min)) min = 800;
                         byte[] b = Imatge(id, CasaServidor.Q(q, "completa") == "1", Math.Max(id.StartsWith("nav-") ? 80 : 300, min));
                         res.ContentType = "image/jpeg";
-                        res.AddHeader("Cache-Control", "no-cache, no-store");
+                        // cada adreca es unica (porta l'hora): es pot guardar, i aixi la imatge ja carregada es mostra sense tornar-la a baixar (no fa pampallugues)
+                        res.AddHeader("Cache-Control", "private, max-age=120");
                         res.ContentLength64 = b.Length;
                         res.OutputStream.Write(b, 0, b.Length);
                         return;
@@ -694,6 +819,17 @@ public static class Webs
                     Edge.Finestra(Obre(id).Target, nom == "mostra");
                     CasaServidor.Text(res, "{\"ok\":true}", "application/json");
                     return;
+                case "stream":
+                    ServeixDirecte(id, CasaServidor.Q(q, "f"), res);
+                    return;
+                case "stream-atura":
+                    {
+                        Directe d;
+                        lock (lk) directes.TryGetValue(id, out d);
+                        if (d != null) AturaDirecte(d);
+                        CasaServidor.Text(res, "{\"ok\":true}", "application/json");
+                        return;
+                    }
                 case "tanca":
                     {
                         Captura c;

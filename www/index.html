@@ -1800,7 +1800,7 @@ function tvObre(canal, gran) {
   if (canal.vod) TV.cands.push(canal.u);
   else for (i = 0; i < canal.urls.length; i++) {
     TV.cands.push(canal.urls[i]);
-    if (!FORA.actiu) TV.cands.push(api('hls', { u: canal.urls[i] }));
+    if (!FORA.actiu && !canal.camera) TV.cands.push(api('hls', { u: canal.urls[i] }));
   }
   if (!canal.vod) {
     var ok = ls('tvok.' + canal.id), p = TV.cands.indexOf(ok);

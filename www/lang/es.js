@@ -1,5 +1,7 @@
 /* Hearth · Español. Clau: text en català; valor: traducció. */
 TR.es = {
+"Stream": "Stream",
+"Càmera": "Cámara",
 "So de l'aparell": "Sonido del aparato",
 "Ventilador automàtic": "Ventilador automático",
 "Càrrega màxima": "Carga máxima",
