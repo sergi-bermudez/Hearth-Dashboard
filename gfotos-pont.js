@@ -69,7 +69,7 @@ if (!window.__gf) (function () {
     };
   } catch (e) {}
   // Adreces d'imatge: abans lh3.googleusercontent.com, ara també photos.fife.usercontent.google.com
-  const RE_FOTO = /\["([A-Za-z0-9_-]{25,})",\["(https:\/\/[a-z0-9.-]*(?:googleusercontent\.com|usercontent\.google\.com)\/[^"\\]+)[^"]*",\d+,\d+[^"]{0,300}?\],(1\d{12})/g;
+  const RE_FOTO = /\["([A-Za-z0-9_-]{25,})",\["(https:\/\/[a-z0-9.-]*(?:googleusercontent\.com|usercontent\.google\.com)\/[^"\\]+)[^"]*",(\d+),(\d+)[^"]{0,300}?\],(1\d{12})/g;
   // Més tolerant: un identificador de Google Fotos (AF1Qip…) seguit d'una adreça d'imatge i, a prop, una data (ms)
   const RE_FOTO2 = /"(AF1Qip[A-Za-z0-9_-]{20,})",\[?"(https:\/\/[a-z0-9.-]*(?:googleusercontent\.com|usercontent\.google\.com)\/[^"\\]+)/g;
   function deText(txt, l, ids) {
@@ -78,13 +78,14 @@ if (!window.__gf) (function () {
     for (let k = 0; k < 3; k++) {
       let m;
       RE_FOTO.lastIndex = 0;
-      while ((m = RE_FOTO.exec(t))) if (!ids.has(m[1])) { ids.add(m[1]); l.push({ id: m[1], url: m[2].split('=')[0], data: +m[3], label: '' }); }
+      while ((m = RE_FOTO.exec(t))) if (!ids.has(m[1])) { ids.add(m[1]); l.push({ id: m[1], url: m[2].split('=')[0], data: +m[5], w: +m[3], h: +m[4], label: '' }); }
       RE_FOTO2.lastIndex = 0;
       while ((m = RE_FOTO2.exec(t))) {
         if (ids.has(m[1])) continue;
         const resta = t.substring(m.index + m[0].length, m.index + m[0].length + 400);
         const d = (resta.match(/[,\[](1[4-9]\d{11})[,\]]/) || [])[1];
-        ids.add(m[1]); l.push({ id: m[1], url: m[2].split('=')[0], data: d ? +d : 0, label: '' });
+        const md = resta.match(/^[^"]*",(\d+),(\d+)/) || [];   /* amplada i alçada com la mostra Google (ja dreta) */
+        ids.add(m[1]); l.push({ id: m[1], url: m[2].split('=')[0], data: d ? +d : 0, w: md[1] ? +md[1] : 0, h: md[2] ? +md[2] : 0, label: '' });
       }
       if (t.indexOf('\\"') < 0 && t.indexOf('\\u003d') < 0) break;
       t = t.replace(/\\u003d/g, '=').replace(/\\u0026/g, '&').replace(/\\\\/g, '\\').replace(/\\"/g, '"');

@@ -1,5 +1,6 @@
 /* Hearth · Español. Clau: text en català; valor: traducció. */
 TR.es = {
+"girar la foto": "girar la foto",
 "No s'ha pogut fer el directe de la càmera.": "No se ha podido hacer el directo de la cámara.",
 "no arriben imatges de la web": "no llegan imágenes de la web",
 "Stream": "Stream",

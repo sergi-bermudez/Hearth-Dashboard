@@ -257,6 +257,14 @@ public static class CasaServidor
                     Json(res, Dic("lloc", lloc ?? "", "pendent", lloc == null));
                     return;
                 }
+            case "foto-gira":
+                {
+                    if (!post) { Error(res, 405, "POST"); return; }
+                    string full = Ruta(c, p);
+                    if (full == null || !File.Exists(full)) { Error(res, 404, "No trobat"); return; }
+                    Json(res, Dic("gir", GiraFoto(full, Q(q, "sentit") == "-1" ? -90 : 90)));
+                    return;
+                }
             case "mini":
                 {
                     string full = Ruta(c, p);
@@ -266,7 +274,11 @@ public static class CasaServidor
                     m = Math.Max(64, Math.Min(2048, m));
                     string mini = Miniatura(full, m);
                     if (mini == null) { Error(res, 415, "Format no compatible"); return; }
-                    EnviarFitxer(ctx, mini);
+                    // el nom de la miniatura canvia si la foto es gira: els aparells la tornen a demanar al cap de 5 minuts com a molt
+                    string etag = "\"" + Path.GetFileNameWithoutExtension(mini) + "\"";
+                    if (ctx.Request.Headers["If-None-Match"] == etag) { res.StatusCode = 304; res.AddHeader("ETag", etag); res.AddHeader("Cache-Control", "max-age=300"); return; }
+                    res.AddHeader("ETag", etag);
+                    EnviarFitxer(ctx, mini, "max-age=300");
                     return;
                 }
             case "pujar":
@@ -857,7 +869,10 @@ public static class CasaServidor
         // Les fotos de Google Fotos ja venen dretes (Google les gira en fer-les petites); si encara porten l'etiqueta
         // de rotacio, girar-les un altre cop les deixa de costat. Aquestes no es giren.
         bool jaDreta = full.Replace('/', '\\').IndexOf("\\Google Fotos", StringComparison.OrdinalIgnoreCase) >= 0 || full.IndexOf("gfotos-cau", StringComparison.OrdinalIgnoreCase) >= 0;
-        string clau = Hash(full.ToLowerInvariant() + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks + "|" + m + (jaDreta ? "|dreta" : "") + "|r2");
+        // les de Google Fotos: la mida que Google diu que te dreta (si no coincideix, Google no l'ha girat); i el gir triat a ma
+        int[] esp = jaDreta ? GFotos.Mida(full) : null;
+        int gir = GirFoto(full);
+        string clau = Hash(full.ToLowerInvariant() + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks + "|" + m + (jaDreta ? "|dreta" + (esp != null ? "3" : "") : "") + (gir != 0 ? "|g" + gir : "") + "|r2");
         string desti = Path.Combine(Minis, clau.Substring(0, 2), clau + ".jpg");
         if (File.Exists(desti)) return desti;
         Sem.Wait();
@@ -868,12 +883,16 @@ public static class CasaServidor
             using (FileStream fs = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             using (Image img = Image.FromStream(fs, true, false))
             {
-                int ori = 1;
-                if (!jaDreta && Array.IndexOf(img.PropertyIdList, 0x0112) >= 0)
+                int ori = 1, oriExif = 1;
+                if (Array.IndexOf(img.PropertyIdList, 0x0112) >= 0)
                 {
-                    try { ori = BitConverter.ToUInt16(img.GetPropertyItem(0x0112).Value, 0); } catch { }
+                    try { oriExif = BitConverter.ToUInt16(img.GetPropertyItem(0x0112).Value, 0); } catch { }
                 }
+                if (!jaDreta) ori = oriExif;
                 int w = img.Width, h = img.Height;
+                // Google Fotos: si la foto baixada esta de costat respecte de com la mostra Google, es gira (cap on diu l'etiqueta, o a la dreta)
+                if (jaDreta && esp != null && esp[0] > 0 && esp[1] > 0 && Math.Abs(w - h) > 8 && (w > h) != (esp[0] > esp[1]))
+                    ori = oriExif >= 5 && oriExif <= 8 ? oriExif : 6;
                 double s = Math.Min(1.0, (double)m / Math.Max(w, h));
                 int nw = Math.Max(1, (int)Math.Round(w * s)), nh = Math.Max(1, (int)Math.Round(h * s));
                 using (Bitmap bmp = new Bitmap(nw, nh, PixelFormat.Format24bppRgb))
@@ -890,6 +909,9 @@ public static class CasaServidor
                     }
                     RotateFlipType rf = Rotacio(ori);
                     if (rf != RotateFlipType.RotateNoneFlipNone) bmp.RotateFlip(rf);
+                    if (gir == 90) bmp.RotateFlip(RotateFlipType.Rotate90FlipNone);
+                    else if (gir == 180) bmp.RotateFlip(RotateFlipType.Rotate180FlipNone);
+                    else if (gir == 270) bmp.RotateFlip(RotateFlipType.Rotate270FlipNone);
                     string tmp = desti + "." + Thread.CurrentThread.ManagedThreadId + ".tmp";
                     EncoderParameters ep = new EncoderParameters(1);
                     ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 82L);
@@ -914,6 +936,33 @@ public static class CasaServidor
             foreach (ImageCodecInfo ci in ImageCodecInfo.GetImageEncoders())
                 if (ci.MimeType == "image/jpeg") jpeg = ci;
         return jpeg;
+    }
+
+    // ---------- Gir a ma de les fotos (el boto del visor): es desa a part, la foto original no es toca ----------
+    static Dictionary<string, int> girs;
+    static readonly object lkGir = new object();
+    static string FitxerGirs { get { return Path.Combine(DirDades, "fotos-gir.json"); } }
+    static int GirFoto(string full)
+    {
+        lock (lkGir)
+        {
+            if (girs == null)
+            {
+                girs = new Dictionary<string, int>();
+                try { if (File.Exists(FitxerGirs)) { Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(FitxerGirs, Encoding.UTF8)) as Dictionary<string, object>; if (d != null) foreach (KeyValuePair<string, object> kv in d) girs[kv.Key] = Convert.ToInt32(kv.Value); } } catch { }
+            }
+            int g; return girs.TryGetValue(full.ToLowerInvariant(), out g) ? g : 0;
+        }
+    }
+    static int GiraFoto(string full, int mes)
+    {
+        int g = (GirFoto(full) + mes + 360) % 360;
+        lock (lkGir)
+        {
+            if (g == 0) girs.Remove(full.ToLowerInvariant()); else girs[full.ToLowerInvariant()] = g;
+            try { File.WriteAllText(FitxerGirs, new JavaScriptSerializer().Serialize(girs), new UTF8Encoding(false)); } catch { }
+        }
+        return g;
     }
 
     static RotateFlipType Rotacio(int o)
@@ -1053,7 +1102,8 @@ public static class CasaServidor
     }
 
     // ---------- Fitxers ----------
-    internal static void EnviarFitxer(HttpListenerContext ctx, string full)
+    internal static void EnviarFitxer(HttpListenerContext ctx, string full) { EnviarFitxer(ctx, full, null); }
+    internal static void EnviarFitxer(HttpListenerContext ctx, string full, string cache)
     {
         HttpListenerResponse res = ctx.Response;
         FileInfo fi = new FileInfo(full);
@@ -1071,7 +1121,7 @@ public static class CasaServidor
         string ct = Tipus(fi.Extension);
         res.ContentType = ct;
         res.AddHeader("Accept-Ranges", "bytes");
-        res.AddHeader("Cache-Control", ct.StartsWith("text/") || ct.StartsWith("application/json") || ct.StartsWith("application/javascript") || ct.Contains("manifest") ? "no-cache" : "max-age=86400");
+        res.AddHeader("Cache-Control", cache ?? (ct.StartsWith("text/") || ct.StartsWith("application/json") || ct.StartsWith("application/javascript") || ct.Contains("manifest") ? "no-cache" : "max-age=86400"));
         long ini = 0, fi2 = len - 1;
         string rg = ctx.Request.Headers["Range"];
         if (!string.IsNullOrEmpty(rg) && rg.StartsWith("bytes=") && len > 0)

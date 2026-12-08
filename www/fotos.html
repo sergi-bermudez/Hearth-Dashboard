@@ -34,6 +34,7 @@
 <div id="visor">
   <div class="img" id="vi-img"></div>
   <button class="bt" style="top:16px;right:16px" onclick="viTanca()" id="vb-x"></button>
+  <button class="bt" style="top:16px;right:84px" onclick="viGira()" id="vb-g" title="Gira"></button>
   <button class="bt" style="top:50%;left:16px;margin-top:-28px" onclick="viMou(-1)" id="vb-a"></button>
   <button class="bt" style="top:50%;right:16px;margin-top:-28px" onclick="viMou(1)" id="vb-s"></button>
   <div class="info" id="vi-info"></div>
@@ -43,7 +44,7 @@
 dinsCasa('fotos');
 $('b-marc').innerHTML = svg(IC.marc) + ' Marc de fotos';
 $('b-puja').innerHTML = svg(IC.puja) + ' Pujar';
-$('vb-x').innerHTML = svg(IC.tanca); $('vb-a').innerHTML = svg(IC.ant); $('vb-s').innerHTML = svg(IC.seg);
+$('vb-g').innerHTML = svg('M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11a7.906 7.906 0 00-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.51 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z'); $('vb-x').innerHTML = svg(IC.tanca); $('vb-a').innerHTML = svg(IC.ant); $('vb-s').innerHTML = svg(IC.seg);
 var F = { llista: [], fets: 0, els: [], mesActual: '', grup: null, comptes: {} };
 function carrega(forcar) {
   $('estat').textContent = 'Carregant fotos… (la primera vegada pot trigar si n\'hi ha moltes)';
@@ -91,7 +92,7 @@ function mandra() {
   for (var i = 0; i < F.els.length; i++) {
     var e = F.els[i], r = e.el.getBoundingClientRect();
     if (r.bottom > -h && r.top < h * 2.5) {
-      if (!e.on) { e.on = true; if (!F.llista[e.i][2]) e.el.style.backgroundImage = bg(miniUrl('fotos', F.llista[e.i][0], 320)); }
+      if (!e.on) { e.on = true; if (!F.llista[e.i][2]) e.el.style.backgroundImage = bg(miniUrl('fotos', F.llista[e.i][0], 320) + (VI.girs[F.llista[e.i][0]] ? '&g=' + VI.girs[F.llista[e.i][0]] : '')); }
     } else if (e.on && (r.bottom < -h * 6 || r.top > h * 8)) {
       e.on = false; e.el.style.backgroundImage = 'none';
     }
@@ -123,7 +124,7 @@ function puja(inp) {
   }
   seguent();
 }
-var VI = { i: 0, video: null, x0: null, y0: null };
+var VI = { i: 0, video: null, x0: null, y0: null, girs: {} };
 function viObre(i) { VI.i = i; $('visor').style.display = 'block'; viPinta(); }
 function viTreuVideo() {
   if (VI.video) { VI.video.pause(); VI.video.removeAttribute('src'); VI.video.parentNode.removeChild(VI.video); VI.video = null; }
@@ -138,12 +139,22 @@ function viPinta() {
     v.src = fUrl('fotos', f[0]);
     $('visor').appendChild(v); VI.video = v;
   } else {
-    img.style.backgroundImage = bg(miniUrl('fotos', f[0], 1600));
+    img.style.backgroundImage = bg(miniUrl('fotos', f[0], 1600) + (VI.girs[f[0]] ? '&g=' + VI.girs[f[0]] : ''));
     var s = F.llista[VI.i + 1];
     if (s && !s[2]) { var pre = new Image(); pre.src = miniUrl('fotos', s[0], 1600); }
   }
   var d = new Date(f[1]);
   $('vi-info').textContent = majuscula(dataLlarga(d)) + ' de ' + d.getFullYear() + ' · ' + d.getHours() + ':' + dos(d.getMinutes()) + '    ' + (VI.i + 1) + ' / ' + F.llista.length;
+}
+/* gira la foto (a la dreta): es desa al servidor i es veu girada a totes les pantalles; la foto original no es toca */
+function viGira() {
+  var f = F.llista[VI.i]; if (!f || f[2]) return;
+  post(api('foto-gira', { c: 'fotos', p: f[0] }), '', function (r) {
+    VI.girs[f[0]] = Date.now();
+    viPinta();
+    /* la miniatura de la llista també */
+    for (var i = 0; i < F.els.length; i++) if (F.els[i].on && F.llista[F.els[i].i][0] == f[0]) F.els[i].el.style.backgroundImage = bg(miniUrl('fotos', f[0], 320) + '&g=' + VI.girs[f[0]]);
+  }, errXarxa(T('girar la foto')));
 }
 function viMou(d) { var n = VI.i + d; if (n < 0 || n >= F.llista.length) return; VI.i = n; viPinta(); }
 function viTanca() { viTreuVideo(); $('visor').style.display = 'none'; $('vi-img').style.backgroundImage = 'none'; }

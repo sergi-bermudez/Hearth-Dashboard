@@ -106,6 +106,35 @@ public static class GFotos
     static string FitxerGaletes { get { return Path.Combine(CasaServidor.DirDades, "gfotos-galetes.txt"); } }
     static List<object> llistaNuvol;
 
+    // ---------- La mida de cada foto com la mostra Google (dreta), per saber si la baixada ha quedat de costat ----------
+    static Dictionary<string, int[]> mides;
+    static readonly object lkMides = new object();
+    static string FitxerMides { get { return Path.Combine(CasaServidor.DirDades, "gfotos-mides.json"); } }
+    static void CarregaMides()
+    {
+        if (mides != null) return;
+        mides = new Dictionary<string, int[]>();
+        try
+        {
+            if (!File.Exists(FitxerMides)) return;
+            Dictionary<string, object> d = new JavaScriptSerializer() { MaxJsonLength = int.MaxValue }.DeserializeObject(File.ReadAllText(FitxerMides, Encoding.UTF8)) as Dictionary<string, object>;
+            if (d != null) foreach (KeyValuePair<string, object> kv in d) { object[] a = kv.Value as object[]; if (a != null && a.Length == 2) mides[kv.Key] = new int[] { Convert.ToInt32(a[0]), Convert.ToInt32(a[1]) }; }
+        }
+        catch { }
+    }
+    static void ApuntaMida(string nomFitxer, Dictionary<string, object> it)
+    {
+        int w = 0, h = 0;
+        try { if (it.ContainsKey("w")) w = Convert.ToInt32(it["w"]); if (it.ContainsKey("h")) h = Convert.ToInt32(it["h"]); } catch { }
+        if (w <= 0 || h <= 0) return;
+        lock (lkMides) { CarregaMides(); mides[nomFitxer.ToLowerInvariant()] = new int[] { w, h }; }
+    }
+    static void DesaMides() { lock (lkMides) { if (mides == null) return; try { File.WriteAllText(FitxerMides, new JavaScriptSerializer() { MaxJsonLength = int.MaxValue }.Serialize(mides), new UTF8Encoding(false)); } catch { } } }
+    public static int[] Mida(string full)
+    {
+        lock (lkMides) { CarregaMides(); int[] r; return mides.TryGetValue(Path.GetFileName(full).ToLowerInvariant(), out r) ? r : null; }
+    }
+
     static List<object> LlistaNuvol()
     {
         lock (lk)
@@ -253,6 +282,7 @@ public static class GFotos
                         Dictionary<string, object> e = new Dictionary<string, object>();
                         e["rel"] = rel; e["url"] = it["url"].ToString(); e["data"] = ms > 0 ? ms : (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
                         nuvolNou.Add(e);
+                        ApuntaMida(CasaServidor.Hash(rel.Replace('\\', '/')) + ".jpg", it);
                     }
                     total += items.Length;
                     continue;
@@ -270,7 +300,7 @@ public static class GFotos
                     if (ix.ContainsKey(clau) && File.Exists(Path.Combine(fotos, ix[clau])))
                     {
                         // les d'abans que en realitat eren una pagina d'error es tornen a baixar
-                        if (EsFitxerImatge(Path.Combine(fotos, ix[clau]))) continue;
+                        if (EsFitxerImatge(Path.Combine(fotos, ix[clau]))) { ApuntaMida(Path.GetFileName(ix[clau]), it); continue; }
                         try { File.Delete(Path.Combine(fotos, ix[clau])); } catch { }
                     }
                     long ms = 0;
@@ -278,6 +308,7 @@ public static class GFotos
                     DateTime data = ms > 0 ? new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(ms).ToLocalTime() : DateTime.Now;
                     string nom = data.ToString("yyyy-MM-dd_HHmmss") + "_" + (id.Length > 8 ? id.Substring(id.Length - 8) : id) + ".jpg";
                     string desti = Path.Combine(dir, NomNet(nom));
+                    ApuntaMida(Path.GetFileName(desti), it);
                     estat = "Baixant \u00ab" + lloc[1] + "\u00bb (" + fetes + " de " + total + ")";
                     try
                     {
@@ -290,6 +321,7 @@ public static class GFotos
                     catch (Exception e) { Console.WriteLine("  Google Fotos: " + e.Message); fallades++; darrerError = e.Message; }
                 }
                 DesaIndex(ix);
+                DesaMides();
             }
             if (nuvol)
             {
@@ -306,6 +338,7 @@ public static class GFotos
                     catch { }
                     lock (lk) { llistaNuvol = nuvolNou; }
                     File.WriteAllText(FitxerNuvol, new JavaScriptSerializer() { MaxJsonLength = int.MaxValue }.Serialize(nuvolNou), new UTF8Encoding(false));
+                    DesaMides();
                     CasaServidor.RefrescaFotos();
                 }
                 estat = "Fet: " + nuvolNou.Count + " fotos a punt per veure sota demanda (" + DateTime.Now.ToString("dd/MM HH:mm") + ")";

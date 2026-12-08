@@ -1,5 +1,6 @@
 /* Hearth · Français. Clau: text en català; valor: traducció. */
 TR.fr = {
+"girar la foto": "pivoter la photo",
 "No s'ha pogut fer el directe de la càmera.": "Impossible de faire le direct de la caméra.",
 "no arriben imatges de la web": "aucune image de la page",
 "Stream": "Direct",
