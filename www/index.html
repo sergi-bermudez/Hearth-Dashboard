@@ -154,13 +154,10 @@ html.sa #dash{top:20px}
 #ticker.on{display:block}
 #tk-et{position:absolute;left:0;top:0;bottom:0;z-index:2;background:#e5484d;color:#fff;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;line-height:40px;padding:0 14px 0 16px;box-shadow:6px 0 12px rgba(0,0,0,.35)}
 #tk-fin{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden;white-space:nowrap}
-#tk-cinta{display:inline-block;white-space:nowrap;padding-left:100%;line-height:40px;font-size:16px;color:#fff;-webkit-animation:tk 60s linear infinite;animation:tk 60s linear infinite;-webkit-transform:translateZ(0)}
-#tk-cinta span{margin-right:34px}
+#tk-cinta{position:absolute;left:0;top:0;white-space:nowrap;line-height:40px;font-size:16px;color:#fff}
+#tk-cinta span{display:inline-block;padding-right:34px}
 #tk-cinta b{color:#ffb4b4;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-right:8px}
 #tk-cinta i{font-style:normal;opacity:.5;margin-left:34px;margin-right:0}
-#ticker.pausa #tk-cinta{-webkit-animation-play-state:paused;animation-play-state:paused}
-@-webkit-keyframes tk{from{-webkit-transform:translateX(0)}to{-webkit-transform:translateX(-100%)}}
-@keyframes tk{from{transform:translateX(0)}to{transform:translateX(-100%)}}
 html.sense-flex #ticker.on{margin-top:10px}
 #marc #ticker{position:absolute;left:0;right:0;bottom:0;margin:0;border-radius:0;z-index:5;height:46px;background:rgba(0,0,0,.62);box-shadow:none}
 #marc #tk-et,#marc #tk-cinta{line-height:46px}
@@ -169,6 +166,8 @@ html.sense-flex #ticker.on{margin-top:10px}
 #marc.amb-tk #mc-info{bottom:70px}
 #marc.amb-tk .baix{bottom:0;height:50%}
 @media (max-width:600px){ #ticker{height:34px;margin-bottom:10px} #tk-et{line-height:34px;font-size:11px;padding:0 10px} #tk-cinta{line-height:34px;font-size:14px} }
+/* pantalles baixes (iPod, mòbil de costat): una cinta prima que hi càpiga */
+@media (max-height:500px){ #ticker{height:24px;margin:0 0 6px;border-radius:8px} #tk-et{line-height:24px;font-size:9px;padding:0 8px;letter-spacing:.05em} #tk-cinta{line-height:24px;font-size:12px} #tk-cinta span{padding-right:22px} #tk-cinta b{font-size:9px;margin-right:5px} html.sense-flex #ticker.on{margin-top:6px} }
 /* la llista de notícies */
 .nt-fila{display:-webkit-flex;display:flex;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;-webkit-align-items:center;align-items:center}
 .nt-fila .nt-mini{width:84px;height:60px;border-radius:10px;background:#2a2f37 center/cover no-repeat;-webkit-flex:none;flex:none;margin-right:12px}
@@ -1091,15 +1090,15 @@ function pintaWebDash() {
   for (i = 0; i < posats.length; i++) refrescaWidget(posats[i]);
 }
 /* ---------- Notícies (RSS) ---------- */
-var NOT = { l: [], c: null, ple: false, pendent: null };
+var NOT = { l: [], c: null, x: null, k: 0, t0: 0, mou: false };
 var IC_LLISTA = 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z';
 function notCarrega() {
   clearTimeout(NOT.c);
   NOT.c = setTimeout(notCarrega, 15 * 60000);
   if (A.ajustos.noticies === false || (window.FORA && FORA.actiu)) return;
   getJson(api('noticies'), function (l) {
-    var abans = NOT.l.length;
-    NOT.l = l || [];
+    if (!l || !l.length) return;   /* si ara no n'arriba cap, es queden les d'abans */
+    NOT.l = l;
     if (NOT.i >= NOT.l.length) NOT.i = 0;
     notTicker();
   }, function () { });
@@ -1111,30 +1110,42 @@ function notFa(ms) {
   if (m < 24 * 60) return Tf('fa {1} h', Math.round(m / 60));
   return Tf('fa {1} d', Math.round(m / 1440));
 }
-/* La cinta: font i titular, l'un darrere l'altre, passant a velocitat constant; els nous entren quan acaba la volta */
+/* La cinta: font i titular, l'un darrere l'altre, a velocitat constant. Es mou amb JavaScript i només hi ha
+   els titulars que es veuen (els que surten per l'esquerra es treuen i n'entren de nous per la dreta), perquè
+   una tira molt llarga es queda aturada als iPad i iPod antics. */
 function notTicker() {
-  var tk = $('ticker'), c = $('tk-cinta');
+  var tk = $('ticker');
   if (!tk) return;
   if (A.ajustos.noticies === false || !NOT.l.length) { tk.className = ''; barPos(); return; }
   $('tk-et').textContent = T('Notícies');
-  var h = '';
-  for (var i = 0; i < NOT.l.length && i < 25; i++) h += '<span><b>' + esc(NOT.l[i].font) + '</b>' + esc(NOT.l[i].t) + '</span>';
   var primer = !tk.className;
-  tk.className = 'on' + (A.vista != 'dash' ? ' pausa' : '');
-  if (primer || !NOT.ple) { notPosa(h); } else NOT.pendent = h;
-  if (primer) { barPos(); if (window.pintaWebDash) setTimeout(pintaWebDash, 50); }
+  tk.className = 'on' + (A.vista != 'dash' && tk.parentNode == $('dash') ? ' pausa' : '');
+  if (primer) { barPos(); NOT.x = null; if (window.pintaWebDash) setTimeout(pintaWebDash, 50); }
+  if (!NOT.mou) { NOT.mou = true; NOT.t0 = 0; tkPas(); }
 }
-function notPosa(h) {
-  var c = $('tk-cinta');
-  c.style.paddingLeft = $('tk-et').offsetWidth + 20 + 'px';
-  c.innerHTML = h;
-  NOT.ple = true;
-  /* uns 70 píxels per segon, com una cinta de telenotícies */
-  var s = Math.max(30, Math.round((c.offsetWidth + $('ticker').offsetWidth) / (window.innerWidth <= 600 ? 55 : 70)));
-  c.style.webkitAnimationDuration = s + 's'; c.style.animationDuration = s + 's';
-  c.style.paddingLeft = '';
+var RAF = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(function () { f(Date.now()); }, 33); };
+function tkPas() {
+  var tk = $('ticker'), c = $('tk-cinta');
+  if (!tk || !tk.className || / pausa/.test(tk.className) || document.hidden || !NOT.l.length) { NOT.t0 = 0; setTimeout(tkPas, 500); return; }
+  var ara = Date.now(), dt = NOT.t0 ? Math.min(ara - NOT.t0, 200) : 0, amp = tk.offsetWidth;
+  NOT.t0 = ara;
+  if (NOT.x == null) { NOT.x = amp; c.innerHTML = ''; }
+  NOT.x -= dt * (window.innerHeight <= 500 ? 45 : window.innerWidth <= 600 ? 55 : 70) / 1000;
+  /* el primer titular ja ha sortit del tot: fora */
+  var f = c.firstChild;
+  while (f && NOT.x + f.offsetWidth < 0) { NOT.x += f.offsetWidth; c.removeChild(f); f = c.firstChild; }
+  /* n'entren de nous mentre no omplin l'amplada (els titulars nous hi entren sols: es llegeix NOT.l cada vegada) */
+  var w = c.offsetWidth, n = 0;
+  while (NOT.x + w < amp + 40 && n++ < 4) {
+    var it = NOT.l[NOT.k % NOT.l.length]; NOT.k = (NOT.k + 1) % NOT.l.length;
+    var sp = document.createElement('span');
+    sp.innerHTML = '<b>' + esc(it.font) + '</b>' + esc(it.t);
+    c.appendChild(sp); w = c.offsetWidth;
+  }
+  var tr = 'translate3d(' + Math.round(NOT.x) + 'px,0,0)';
+  c.style.webkitTransform = tr; c.style.transform = tr;
+  RAF(tkPas);
 }
-(function () { var c = $('tk-cinta'); if (c) { c.addEventListener('webkitAnimationIteration', function () { notVolta(); }, false); c.addEventListener('animationiteration', function () { notVolta(); }, false); } })();
 /* La mateixa cinta, a baix de tot del marc de fotos */
 function notAlMarc(on) {
   var t = $('ticker'), m = $('marc');
@@ -1149,7 +1160,6 @@ function notAlMarc(on) {
     t.className = A.vista == 'dash' ? 'on' : 'on pausa';
   }
 }
-function notVolta() { if (NOT.pendent) { var h = NOT.pendent; NOT.pendent = null; notPosa(h); } }
 function notObre(i) { var n = NOT.l[i == null ? NOT.i : i]; if (n) { castTanca(); obre('webs', n.u); } }
 function notLlista() {
   var h = '<h3>' + esc(T('Notícies')) + '</h3>';
