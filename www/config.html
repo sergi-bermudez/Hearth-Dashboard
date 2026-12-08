@@ -326,6 +326,16 @@ body{background:#000}
     <div class="peu"><button class="pri" onclick="tyDesa()">Desar i provar</button> <span class="gris" id="ty-estat"></span></div>
   </div>
 
+  <div class="sec" id="s-ecoflow">
+    <h2>EcoFlow</h2>
+    <div class="desc">Per veure la bateria del River Max (i altres EcoFlow de la mateixa generació) a Casa, i encendre o apagar les sortides. Es fa amb el correu i la contrasenya de l'app EcoFlow, com l'app mateixa; no és una connexió oficial i EcoFlow la pot canviar.</div>
+    <div class="fila"><label>Correu</label><input type="text" inputmode="email" id="ef-correu" autocapitalize="off" autocorrect="off" placeholder="nom@exemple.com"></div>
+    <div class="fila"><label>Contrasenya</label><input type="password" id="ef-pass" placeholder="(desada)"></div>
+    <div class="fila"><label>Número de sèrie</label><input type="text" id="ef-sn" autocapitalize="characters" autocorrect="off" placeholder="R601…"></div>
+    <div class="desc gris">El número de sèrie és a l'etiqueta de sota l'aparell, o a l'app EcoFlow ▸ aparell ▸ ⚙ ▸ Informació.</div>
+    <div class="peu"><button onclick="efTreu()">Treure</button> <button class="pri" onclick="efDesa()">Desar i provar</button> <span class="gris" id="ef-estat"></span></div>
+  </div>
+
   <div class="sec" id="s-whatsapp">
     <h2>Missatges</h2>
     <div class="desc">Els missatges es llegeixen i s'envien amb les webs de cada servei a l'Edge del PC, cadascun en una pestanya de l'app Missatges. El WhatsApp i Google Messages es vinculen un sol cop escanejant el codi QR amb el telèfon; per al Messenger cal iniciar la sessió de Facebook un cop a l'Edge del PC.</div>
@@ -492,6 +502,7 @@ function carrega() {
   mdCarrega();
   agCarrega();
   tyCarrega();
+  efCarregaCfg();
   ytInfo();
   infCarrega();
   pintaLlengua();
@@ -763,6 +774,39 @@ function desaFuncions() {
   desaDades('ajustos', C.aj, function () { avis(T('Desat')); if (Casa) Casa.recarrega(); });
 }
 
+/* EcoFlow */
+function efCarregaCfg() {
+  getJson(api('admin/ecoflow/ajustos'), function (d) {
+    $('ef-correu').value = d.correu || ''; $('ef-sn').value = d.sn || '';
+    $('ef-pass').placeholder = d.tePass ? T('(desada)') : '';
+  }, function () { });
+}
+function efDesa() {
+  var d = { correu: retalla($('ef-correu').value), pass: $('ef-pass').value, sn: retalla($('ef-sn').value).toUpperCase() };
+  if (!d.correu || !d.sn) { avis(T('Falten el correu o el número de sèrie')); return; }
+  $('ef-estat').textContent = T('Provant…');
+  peticio('POST', api('admin/ecoflow/ajustos'), JSON.stringify(d), function () {
+    $('ef-pass').value = '';
+    C.aj.ecoflow = true;
+    desaDades('ajustos', C.aj, function () { if (Casa) Casa.recarrega(); });
+    var n = 0;
+    (function mira() {
+      getJson(api('ecoflow/estat'), function (e) {
+        if (e.dades) { $('ef-estat').textContent = Tf('Connectat: bateria al {1}%', Math.round(e.soc || 0)); return; }
+        if (e.error && /Login|MQTT|connectar/.test(e.error)) { $('ef-estat').textContent = e.error; return; }
+        if (++n > 20) { $('ef-estat').textContent = e.connectat ? T('Connectat, però l\'aparell no envia dades: comprova el número de sèrie i que estigui encès i amb wifi.') : (e.error || T('No s\'ha pogut connectar')); return; }
+        $('ef-estat').textContent = e.connectat ? T('Connectat, esperant l\'aparell…') : T('Connectant…');
+        setTimeout(mira, 2000);
+      }, function () { setTimeout(mira, 2000); });
+    })();
+  }, errXarxa(T('desar')));
+}
+function efTreu() {
+  peticio('POST', api('admin/ecoflow/ajustos'), JSON.stringify({ treu: 1 }), function () {
+    C.aj.ecoflow = false; desaDades('ajustos', C.aj, function () { if (Casa) Casa.recarrega(); });
+    $('ef-correu').value = ''; $('ef-sn').value = ''; $('ef-pass').placeholder = ''; $('ef-estat').textContent = T('Tret');
+  }, errXarxa(T('desar')));
+}
 /* Casa (Tuya) */
 function tyCarrega() {
   getJson(api('admin/tuya/ajustos'), function (d) {
@@ -1084,7 +1128,7 @@ var ICM = {
 var MENU = [
   ['General', [['aparell', 'Aquest aparell', 'M18 0H6C4.34 0 3 1.34 3 3v18c0 1.66 1.34 3 3 3h12c1.66 0 3-1.34 3-3V3c0-1.66-1.34-3-3-3zm-6 22.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM19 18H5V3h14v15z', '#ff9f0a'], ['llengua', 'Idioma i país', ICM.globus, '#0a84ff'], ['inici', 'Pantalla d\'inici', ICM.pantalla, '#5e5ce6'], ['passi', 'Passi de fotos', ICM.imatge, '#ff375f'], ['agenda', 'Agenda', ICM.agenda, '#ff453a'], ['temporitzador', 'Temporitzador', 'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 01-4.4 2.26 5.403 5.403 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z', '#5e5ce6'], ['funcions', 'Funcions opcionals', ICM.interruptor, '#30d158']]],
   ['Contingut', [['carpetes', 'Carpetes del PC', IC.carpeta, '#0a84ff'], ['gfotos', 'Google Fotos', ICM.imatge, '#ff9f0a'], ['noticies', 'Notícies', 'M20 3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM4 19V5h7v14H4zm9 0V5h7v14h-7zM14 9h5v1.5h-5zm0 2.5h5V13h-5zm0 2.5h5v1.5h-5z', '#ff453a'], ['media', 'Caràtules i fitxes', IC.pelis, '#bf5af2'], ['tv', 'Canals de TV', IC.tv, '#64d2ff'], ['youtube', 'YouTube', IC.video, '#ff3b30']]],
-  ['Connexions', [['casa', 'Casa (Tuya / Smart Life)', ICM.casa, '#ff9f0a'], ['spotify', 'Spotify', IC.spotify, '#1db954'], ['whatsapp', 'Missatges', IC.missatges, '#25d366']]],
+  ['Connexions', [['casa', 'Casa (Tuya / Smart Life)', ICM.casa, '#ff9f0a'], ['ecoflow', 'EcoFlow', 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM11 20v-5.5H9L13 7v5.5h2L11 20z', '#30d158'], ['spotify', 'Spotify', IC.spotify, '#1db954'], ['whatsapp', 'Missatges', IC.missatges, '#25d366']]],
   ['Compra', [['compra', 'Botigues i preus', 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42a.25.25 0 01-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0020 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z', '#ff9f0a']]],
   ['Família', [['infantil', 'Mode infantil', ICM.nen, '#ffd60a']]],
   ['Sistema', [['diagnosi', 'Diagnòstic', 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z', '#30d158'], ['sistema', 'Servidor', ICM.servidor, '#8e8e93'], ['actualitza', 'Actualitzacions', ICM.refresca, '#636366'], ['app', 'Instal·lar com a app', ICM.baixa, '#0a84ff'], ['fotosidx', 'Índex de fotos', IC.fotos, '#8e8e93'], ['clau', 'Contrasenya', ICM.cadenat, '#636366']]]

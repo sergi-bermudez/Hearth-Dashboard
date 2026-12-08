@@ -2755,7 +2755,7 @@ function permesa(id) {
   if (id == 'spotify' && !A.ajustos.spotify) return false;
   if (id == 'futbol' && A.ajustos.futbol === false) return false;
   if (id == 'missatges' && !A.ajustos.whatsapp && !A.ajustos.sms && !A.ajustos.messenger) return false;
-  if (id == 'casa' && !A.ajustos.tuya && !(WB.defs || []).some(function (w) { return w.lloc == 'casa'; })) return false;
+  if (id == 'casa' && !A.ajustos.tuya && !A.ajustos.ecoflow && !(WB.defs || []).some(function (w) { return w.lloc == 'casa'; })) return false;
   /* a la tele només el que té sentit amb el comandament: escoltar, mirar, fotos i la casa */
   if (modeTele() && TELE_AMAGA[id]) return false;
   return !INF.actiu || id == 'dash' || INF.apps.indexOf(id) >= 0;

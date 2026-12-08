@@ -166,6 +166,7 @@ public static class CasaServidor
         Actualitza.Inicia();
         Botigues.Inicia();
         Alarmes.Inicia();
+        try { EcoFlow.Inicia(); } catch { }
         Webs.Inicia();
         while (true)
         {
@@ -369,6 +370,7 @@ public static class CasaServidor
         if (nom.StartsWith("futbol/")) { Futbol.Api(nom.Substring(7), q, ctx); return; }
         if (nom.StartsWith("radio/")) { RadioHls.Api(nom.Substring(6), q, ctx); return; }
         if (nom.StartsWith("tuya/")) { Tuya.Api(nom.Substring(5), q, ctx); return; }
+        if (nom.StartsWith("ecoflow/")) { EcoFlow.Api(nom.Substring(8), q, ctx); return; }
         if (nom == "agenda") { Agenda.Api(q, ctx); return; }
         if (nom.StartsWith("pelis/")) { Pelis.Api(nom, q, ctx); return; }
         if (nom == "musica") { Musica.Api(q, ctx); return; }
@@ -389,6 +391,7 @@ public static class CasaServidor
         if (nom.StartsWith("gfotos/")) { GFotos.Admin(nom.Substring(7), q, ctx); return; }
         if (nom == "youtube/instal-la") { YouTube.Api("instal-la", q, ctx); return; }
         if (nom == "tuya/ajustos") { Tuya.Ajusta(ctx); return; }
+        if (nom == "ecoflow/ajustos") { EcoFlow.Ajusta(ctx); return; }
         if (nom.StartsWith("actualitza/")) { Actualitza.Api(nom, q, ctx); return; }
         if (nom == "diagnosi") { Diagnosi.Api(ctx); return; }
         if (nom == "tele/obre" || nom == "tele/atura" || nom == "tele/llista")

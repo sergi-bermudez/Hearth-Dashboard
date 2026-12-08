@@ -11,6 +11,29 @@
 .esc span{display:inline-block;padding:11px 18px;border-radius:14px;background:rgba(255,255,255,.08);margin-right:10px;font-weight:600;cursor:pointer}
 .esc span:active{background:#ffab3d;color:#111}
 h2.g{font-size:15px;letter-spacing:1px;text-transform:uppercase;color:#8d95a1;margin:18px 0 10px}
+.ef{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;background:rgba(255,255,255,.07);border-radius:22px;padding:18px 20px;margin-bottom:6px;-webkit-flex-wrap:wrap;flex-wrap:wrap}
+.ef-bat{width:120px;-webkit-flex:none;flex:none;margin-right:22px;text-align:center}
+.ef-cos{width:110px;height:56px;border:3px solid rgba(255,255,255,.75);border-radius:12px;position:relative;margin:0 auto;padding:4px}
+.ef-cos:after{content:'';position:absolute;right:-9px;top:17px;width:5px;height:16px;border-radius:0 4px 4px 0;background:rgba(255,255,255,.75)}
+.ef-pl{height:100%;border-radius:7px;background:#30d158;-webkit-transition:width .6s;transition:width .6s}
+.ef-pl.mitja{background:#ffd60a}.ef-pl.baixa{background:#ff453a}
+.ef-pc{font-size:38px;font-weight:300;margin-top:6px;line-height:1}
+.ef-pc small{font-size:18px}
+.ef-dades{-webkit-flex:1;flex:1;min-width:220px}
+.ef-dades .nm{font-size:17px;font-weight:700;margin-bottom:6px}
+.ef-fl{display:-webkit-flex;display:flex;margin:4px 0 10px}
+.ef-fl div{-webkit-flex:1;flex:1}
+.ef-fl b{display:block;font-size:24px;font-weight:600}
+.ef-fl small{display:block;color:#8d95a1;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.ef-det{color:#aeb5bf;font-size:13px;line-height:1.6}
+.ef-bts{margin-top:10px}
+.ef-bts button{margin:4px 6px 0 0;border-radius:14px;padding:8px 14px;font-weight:600;background:rgba(255,255,255,.1)}
+.ef-bts button.on{background:#30d158;color:#06210f}
+.ef-err{color:#ff9f0a;font-size:13px;margin-top:6px}
+html.sense-flex .ef,html.sense-flex .ef-fl{display:block}
+html.sense-flex .ef-bat{margin:0 auto 12px}
+@media (max-width:480px){ .ef-bat{margin:0 auto 14px} .ef-dades{min-width:100%} }
+html.sense-flex .ef-fl div{display:inline-block;width:32%}
 .rj{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:0 -6px}
 .ap{width:25%;padding:6px}
 .ap .c{background:rgba(255,255,255,.07);border-radius:20px;padding:14px;height:150px;position:relative;cursor:pointer;-webkit-transition:background .2s;transition:background .2s}
@@ -84,6 +107,7 @@ h2.g{font-size:15px;letter-spacing:1px;text-transform:uppercase;color:#8d95a1;ma
 <div id="pag">
   <div class="capc"><h1>Casa</h1></div>
   <div class="esc" id="esc"></div>
+  <div id="ef"></div>
   <div id="cont"><div class="gris">Carregant…</div></div>
 </div>
 <div id="camg"></div>
@@ -542,6 +566,36 @@ function escena(i) {
 window.casaMostra = function () { CA.visible = true; carrega(true); camCarrega(); };
 window.casaAmaga = function () { CA.visible = false; clearTimeout(CA.t); tancaDet(); camTanca(); camAtura(); };
 CA.visible = true;
+/* ---------- EcoFlow (bateria) ---------- */
+var EF = { t: null, d: null };
+function efCarrega() {
+  clearTimeout(EF.t);
+  getJson(api('ecoflow/estat'), function (d) { EF.d = d; efPinta(); EF.t = setTimeout(efCarrega, d && d.configurat ? 5000 : 60000); }, function () { EF.t = setTimeout(efCarrega, 30000); });
+}
+function efW(v) { return v == null ? '–' : Math.round(v) + ' W'; }
+function efTemps(m) {
+  if (m == null || !m) return '';
+  var a = Math.abs(m), t = a >= 60 ? Math.floor(a / 60) + ' h ' + (a % 60 ? (a % 60) + ' min' : '') : a + ' min';
+  return m < 0 ? Tf('{1} per carregar', t) : Tf('{1} de bateria', t);
+}
+function efPinta() {
+  var d = EF.d, e = $('ef');
+  if (!d || !d.configurat) { e.innerHTML = ''; return; }
+  if (!d.dades) { e.innerHTML = '<h2 class="g">EcoFlow</h2><div class="ef"><div class="ef-dades"><div class="nm">River Max</div><div class="ef-det">' + esc(d.error ? d.error : d.connectat ? T('Esperant les dades de l\'aparell…') : T('Connectant amb EcoFlow…')) + '</div></div></div>'; return; }
+  var soc = d.soc == null ? 0 : d.soc, cl = soc < 20 ? ' baixa' : soc < 45 ? ' mitja' : '';
+  var h = '<h2 class="g">EcoFlow</h2><div class="ef"><div class="ef-bat"><div class="ef-cos"><div class="ef-pl' + cl + '" style="width:' + Math.max(3, Math.min(100, soc)) + '%"></div></div><div class="ef-pc">' + Math.round(soc) + '<small>%</small></div></div>' +
+    '<div class="ef-dades"><div class="nm">River Max' + (d.online ? '' : ' · ' + esc(T('fora de línia'))) + '</div>' +
+    '<div class="ef-fl"><div><b>' + efW(d.entrada) + '</b><small>' + esc(T('Entra')) + '</small></div><div><b>' + efW(d.sortida) + '</b><small>' + esc(T('Surt')) + '</small></div><div><b>' + esc(d.temp == null ? '–' : Math.round(d.temp) + '°') + '</b><small>' + esc(T('Bateria')) + '</small></div></div>' +
+    '<div class="ef-det">' + esc([efTemps(d.min), d.solar ? Tf('Solar {1}', efW(d.solar)) : '', d.acIn ? Tf('Xarxa {1}', efW(d.acIn)) : '', d.acOut ? Tf('AC {1}', efW(d.acOut)) : '', d.usb ? Tf('USB {1}', efW(d.usb)) : '', d.dcOut ? Tf('12 V {1}', efW(d.dcOut)) : ''].filter(function (x) { return x; }).join(' · ')) + '</div>' +
+    '<div class="ef-bts">' + efBoto('ac', T('Sortida AC'), d.ac) + efBoto('dc', T('Sortida 12 V'), d.dc) + efBoto('xboost', 'X-Boost', d.xboost) + '</div>' +
+    (d.connectat ? '' : '<div class="ef-err">' + esc(d.error || T('Reconnectant…')) + '</div>') + '</div></div>';
+  e.innerHTML = h;
+}
+function efBoto(o, nom, v) { return v == null ? '' : '<button class="' + (v ? 'on' : '') + '" onclick="efOrdre(\'' + o + '\',' + (v ? 0 : 1) + ')">' + esc(nom) + ' · ' + esc(v ? T('Encès') : T('Apagat')) + '</button>'; }
+function efOrdre(o, v) {
+  post(api('ecoflow/ordre', { o: o, v: v }), '', function () { if (EF.d) { EF.d[o] = v; efPinta(); } clearTimeout(EF.t); EF.t = setTimeout(efCarrega, 2500); }, errXarxa(T('controlar l\'EcoFlow')));
+}
+efCarrega();
 dades('casa_fav', function (f) { CA.fav = f || []; dades('casa_mides', function (m) { CA.mides = m && typeof m == 'object' && !m.length ? m : {}; carrega(); escenes(); camCarrega(); }); });
 </script>
 </body>
