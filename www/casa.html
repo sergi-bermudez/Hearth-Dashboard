@@ -152,6 +152,18 @@ html.sense-flex .ef-fl div{display:inline-block;width:32%}
 .ap canvas.gc{position:absolute;left:14px;right:14px;bottom:12px;height:110px;width:calc(100% - 28px)}
 #det .mides button{margin-left:6px}
 @media (orientation:portrait){ .ap{width:33.33%} .ap.m-m,.ap.m-g{width:66.66%} }
+.rjg{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:0 -6px;min-height:8px}
+.ap.gr{padding:0}
+/* Graella de veritat (on n'hi ha): una caixa gran a l'esquerra i les petites i mitjanes al seu costat, a la dreta.
+   Dins de cada grup s'omplen els forats; els grups no es barregen. Els aparells antics es queden amb les files d'abans. */
+@supports (display:grid) {
+  .rjg{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:auto;grid-auto-flow:row dense;-webkit-align-items:start;align-items:start}
+  .rjg .ap{width:auto}
+  .rjg .ap.m-m{grid-column:span 2}
+  .rjg .ap.m-g{grid-column:span 2;grid-row:span 2}
+  @media (orientation:portrait){ .rjg{grid-template-columns:repeat(3,1fr)} }
+  @media (max-width:480px){ .rjg{grid-template-columns:repeat(2,1fr)} }
+}
 </style>
 </head>
 <body>
@@ -345,17 +357,19 @@ function grupHtml(x) {
   return '<div class="ap gr' + (CA.edita ? ' ed' : '') + '" data-id="' + esc(x) + '"><h2 class="g">' + esc(x.substring(2)) + '<span class="gbts"><button onclick="event.stopPropagation();grupNom(this)">' + esc(T('Nom')) + '</button><button onclick="event.stopPropagation();grupTreu(this)">✕</button></span></h2></div>';
 }
 function pinta() {
-  var l = disseny(), h = '', k, i;
+  var l = disseny(), h = '<div class="rjg">', k, i;
   for (k = 0; k < l.length; k++) {
     var x = l[k];
-    if (x.indexOf('g:') == 0) h += grupHtml(x);
+    /* cada grup: el títol i la seva pròpia graella (les caixes s'encaixen dins del grup, sense barrejar-se amb un altre) */
+    if (x.indexOf('g:') == 0) h += '</div>' + grupHtml(x) + '<div class="rjg">';
     else if (x == 'ef') h += '<div class="ap efit m-' + (CA.mides.ef || 'm') + (CA.edita ? ' ed' : '') + '" data-id="ef"><div class="c" onclick="if(!CA.edita)efToca()">' + midesHtml('ef', CA.mides.ef || 'm') + '<button class="inf" onclick="event.stopPropagation();efDet()">i</button><div id="ef-it">' + efHtml(CA.mides.ef || 'm') + '</div></div></div>';
     else if (x.indexOf('c:') == 0) { for (i = 0; i < CM.l.length; i++) if ('c:' + CM.l[i].id == x) h += camItem(i); }
     else { i = trobaDisp(x.substring(2)); if (i >= 0) h += rajola(i); }
   }
+  h += '</div>';
   var err = '';
   if (CA.err) err = '<div class="ajuda">' + (CA.err == 'cfg' ? (CM.l.length || efHi('ef') ? '' : T('Encara no has connectat Tuya. Ves a Configuració ▸ Casa (Tuya) i segueix els passos.')) : esc(CA.err)) + '</div>';
-  $('cont').innerHTML = err + (h ? '<div class="rj" id="rj">' + h + '</div>' : (err ? '' : '<div class="gris">' + T('No hi ha cap aparell.') + '</div>'));
+  $('cont').innerHTML = err + (l.length ? '<div id="rj">' + h + '</div>' : (err ? '' : '<div class="gris">' + T('No hi ha cap aparell.') + '</div>'));
   camRefresca();
   grafsCaixes();
 }
@@ -371,12 +385,12 @@ function grupNom(b) {
   var el = b.parentNode.parentNode.parentNode, x = el.getAttribute('data-id');
   var n = window.prompt(T('Nom del grup'), x.substring(2));
   if (!n || !(n = n.replace(/^\s+|\s+$/g, ''))) return;
-  var l = llistaPantalla(), p = [].indexOf.call($('rj').children, el);
+  var l = llistaPantalla(), p = [].indexOf.call($('rj').querySelectorAll('.ap'), el);
   if (p >= 0) l[p] = 'g:' + n;
   CA.dis = l; pinta();
 }
 function grupTreu(b) {
-  var el = b.parentNode.parentNode.parentNode, l = llistaPantalla(), p = [].indexOf.call($('rj').children, el);
+  var el = b.parentNode.parentNode.parentNode, l = llistaPantalla(), p = [].indexOf.call($('rj').querySelectorAll('.ap'), el);
   if (p >= 0) l.splice(p, 1);
   CA.dis = l; pinta();
 }
@@ -403,14 +417,16 @@ function midaEd(k, m) {
 /* arrossegar (dit o ratolí): la caixa segueix el dit i les altres li fan lloc */
 var AR = null;
 function arPunt(e) { var t = e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0] || e; return { x: t.clientX, y: t.clientY }; }
+function apDe(el) { while (el && el != document && !(el.className && /\bap\b/.test(el.className))) el = el.parentNode; return el && el != document ? el : null; }
+function esGrup(el) { return /\bgr\b/.test(el.className); }
 function arInici(e) {
   if (!CA.edita) return;
   var el = e.target;
   while (el && el != document && !(el.className && /\bap\b/.test(el.className))) { if (el.tagName == 'BUTTON') return; el = el.parentNode; }
   if (!el || el == document) return;
-  var p = arPunt(e), r = el.getBoundingClientRect();
   if (e.type == 'mousedown') e.preventDefault();
-  AR = { el: el, x0: p.x, y0: p.y, dx: p.x - r.left, dy: p.y - r.top, w: r.width, h: r.height, mou: false };
+  var p = arPunt(e), r = el.getBoundingClientRect();
+  AR = { el: el, x0: p.x, y0: p.y, dx: p.x - r.left, dy: p.y - r.top, w: r.width, h: r.height, mou: false, grup: esGrup(el) };
 }
 function arMou(e) {
   if (!AR) return;
@@ -426,10 +442,23 @@ function arMou(e) {
   e.preventDefault();
   AR.f.style.left = (p.x - AR.dx) + 'px'; AR.f.style.top = (p.y - AR.dy) + 'px';
   if (p.y < 70) window.scrollBy(0, -14); else if (p.y > window.innerHeight - 70) window.scrollBy(0, 14);
-  var sota = document.elementFromPoint(p.x, p.y);
-  while (sota && sota != document && !(sota.className && /\bap\b/.test(sota.className))) sota = sota.parentNode;
-  if (!sota || sota == document || sota == AR.el || sota.parentNode != AR.el.parentNode) return;
-  var r = sota.getBoundingClientRect(), ample = r.width > $('rj').offsetWidth * .6, abans = ample ? p.y < r.top + r.height / 2 : p.x < r.left + r.width / 2;
+  var sota = apDe(document.elementFromPoint(p.x, p.y));
+  if (!sota || sota == AR.el || !$('rj').contains(sota)) return;
+  var r = sota.getBoundingClientRect();
+  if (AR.grup) {
+    /* un títol s'emporta tot el seu grup; es col·loca abans o després d'un altre grup */
+    var tit = esGrup(sota) ? sota : sota.parentNode.previousSibling;
+    if (!tit || !tit.className || !esGrup(tit) || tit == AR.el) return;
+    var meu = AR.el.nextSibling, rt = tit.getBoundingClientRect(), gt = tit.nextSibling;
+    var abansG = esGrup(sota) ? p.y < rt.top + rt.height / 2 : false;
+    var desti = abansG ? tit : gt.nextSibling;
+    if (desti == AR.el || desti == meu) return;
+    $('rj').insertBefore(AR.el, desti); $('rj').insertBefore(meu, desti);
+    return;
+  }
+  /* una caixa: damunt d'un títol, al començament d'aquell grup; damunt d'una altra caixa, al seu costat */
+  if (esGrup(sota)) { var g = sota.nextSibling; g.insertBefore(AR.el, g.firstChild); return; }
+  var ample = r.width > sota.parentNode.offsetWidth * .6, abans = ample ? p.y < r.top + r.height / 2 : p.x < r.left + r.width / 2;
   sota.parentNode.insertBefore(AR.el, abans ? sota : sota.nextSibling);
 }
 function arFi() {
