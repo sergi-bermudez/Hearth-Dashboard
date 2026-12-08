@@ -1844,6 +1844,8 @@ function tvProva() {
   var v = $('tv-v');
   clearTimeout(TV.t);
   if (TV.i >= TV.cands.length) {
+    /* la càmera: es mostra què ha passat al servidor */
+    if (TV.canal && TV.canal.camera) { var cid = TV.canal.id.replace(/^cam-/, ''); tvEstat(T('No s\'ha pogut fer el directe de la càmera.')); getJson(api('web/stream-error', { id: cid }), function (r) { if (TV.canal && TV.canal.camera) tvEstat(T('No s\'ha pogut fer el directe de la càmera.') + (r && r.error ? ' (' + r.error + ')' : r && !r.fotogrames ? ' (' + T('no arriben imatges de la web') + ')' : '')); }, function () { }); return; }
     tvEstat(TV.canal && TV.canal.vod ? T('No s\'ha pogut reproduir aquest vídeo.') : T('No s\'ha pogut obrir el canal. Pot ser que ara no emeti o que no es pugui veure des d\'aquest país.'));
     return;
   }
@@ -1851,7 +1853,8 @@ function tvProva() {
   v.src = mitja(TV.cands[TV.i]);
   try { v.load(); } catch (e) { }
   v.play();
-  if (!TV.canal.vod) TV.t = setTimeout(function () { TV.i++; tvProva(); }, 15000);
+  /* una càmera triga més a començar (el servidor ha de fer els primers trossos del vídeo) */
+  if (!TV.canal.vod) TV.t = setTimeout(function () { TV.i++; tvProva(); }, TV.canal.camera ? 35000 : 15000);
 }
 function tvEscoltes(v) {
   v.addEventListener('playing', function () {

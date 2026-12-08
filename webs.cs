@@ -410,8 +410,9 @@ public static class Webs
     // L'Edge envia els fotogrames de la pagina (Page.startScreencast; si no n'envia, captures); se'n passen 10 per segon a
     // ffmpeg, que retalla el video de la camera i en fa HLS (com un canal de tele: es pot mirar a qualsevol aparell i enviar
     // a la tele). Es para sol quan fa 45 s que ningu el mira (les cameres solars gasten bateria mentre el directe es obert).
-    class Directe { public string Id, Dir; public System.Diagnostics.Process P; public Captura C; public byte[] Darrer; public DateTime DarrerQuan = DateTime.MinValue, Vist = DateTime.Now; public bool Viu = true; public int Sessio = -1; }
+    class Directe { public string Error = ""; public string Id, Dir; public System.Diagnostics.Process P; public Captura C; public byte[] Darrer; public DateTime DarrerQuan = DateTime.MinValue, Vist = DateTime.Now; public bool Viu = true; public int Sessio = -1; }
     static readonly Dictionary<string, Directe> directes = new Dictionary<string, Directe>();
+    static readonly Dictionary<string, string> darrerErrorDirecte = new Dictionary<string, string>();
 
     static Directe IniciaDirecte(string id)
     {
@@ -434,12 +435,12 @@ public static class Webs
         string args = "-nostdin -loglevel error -f image2pipe -c:v mjpeg -framerate 10 -i - " +
             // els fotogrames de l'Edge poden venir a una altra mida que la pagina: primer a la mida de la pagina (on es va mesurar
             // on es el video), despres el retall
-            "-vf \"scale=" + c.W + ":" + c.H + ",crop=" + w + ":" + h + ":" + x + ":" + y + ",scale='min(1280,iw)':-2\" -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 20 -sc_threshold 0 -an " +
-            "-f hls -hls_time 2 -hls_list_size 5 -hls_flags delete_segments+omit_endlist -hls_segment_filename \"" + Path.Combine(d.Dir, "s%05d.ts") + "\" \"" + Path.Combine(d.Dir, "index.m3u8") + "\"";
+            "-vf \"scale=" + c.W + ":" + c.H + ",crop=" + w + ":" + h + ":" + x + ":" + y + ",scale='min(1280,iw)':-2\" -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 10 -sc_threshold 0 -an " +
+            "-f hls -hls_time 1 -hls_list_size 6 -hls_flags delete_segments+omit_endlist -hls_segment_filename \"" + Path.Combine(d.Dir, "s%05d.ts") + "\" \"" + Path.Combine(d.Dir, "index.m3u8") + "\"";
         System.Diagnostics.ProcessStartInfo si = new System.Diagnostics.ProcessStartInfo(ff, args);
         si.UseShellExecute = false; si.CreateNoWindow = true; si.RedirectStandardInput = true; si.RedirectStandardError = true;
         d.P = System.Diagnostics.Process.Start(si);
-        d.P.ErrorDataReceived += delegate (object o, System.Diagnostics.DataReceivedEventArgs e) { if (!string.IsNullOrEmpty(e.Data)) Console.WriteLine("  Camera (directe): " + e.Data); };
+        d.P.ErrorDataReceived += delegate (object o, System.Diagnostics.DataReceivedEventArgs e) { if (!string.IsNullOrEmpty(e.Data)) { Console.WriteLine("  Camera (directe): " + e.Data); d.Error = e.Data; lock (lk) darrerErrorDirecte[id] = e.Data; } };
         d.P.BeginErrorReadLine();
         // els fotogrames de l'Edge (es confirmen fora del fil que els llegeix)
         c.Pag.Esdeveniment = delegate (string m, Dictionary<string, object> pr)
@@ -506,7 +507,7 @@ public static class Webs
             for (int i = 0; i < 80; i++)
             {
                 if (File.Exists(pl)) { string t0 = ""; try { t0 = File.ReadAllText(pl); } catch { } if (System.Text.RegularExpressions.Regex.Matches(t0, "\\.ts").Count >= 2) break; }
-                if (d.P.HasExited) throw new Exception("No s'ha pogut fer el directe de la camera");
+                if (d.P.HasExited) throw new Exception("ffmpeg: " + (d.Error != "" ? d.Error : "s'ha aturat"));
                 Thread.Sleep(150);
             }
             string t = File.ReadAllText(pl);
@@ -824,6 +825,13 @@ public static class Webs
                 case "stream":
                     ServeixDirecte(id, CasaServidor.Q(q, "f"), res);
                     return;
+                case "stream-error":
+                    {
+                        string e; lock (lk) darrerErrorDirecte.TryGetValue(id, out e);
+                        Directe d0; lock (lk) directes.TryGetValue(id, out d0);
+                        CasaServidor.Json(res, CasaServidor.Dic("error", e ?? "", "viu", d0 != null && d0.Viu && d0.P != null && !d0.P.HasExited, "fotogrames", d0 != null && d0.Darrer != null));
+                        return;
+                    }
                 case "stream-atura":
                     {
                         Directe d;
