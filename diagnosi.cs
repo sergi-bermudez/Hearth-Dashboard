@@ -116,6 +116,7 @@ public static class Diagnosi
             int nv = Pcm.NivellSpotify();
             if (so.Contains("\"ok\":true")) Afegeix(l, "Serveis", "Sortida de l'Edge", ok, "Hearth envia l'Edge a \u00abCABLE Input\u00bb");
             else if (nv > 0) Afegeix(l, "Serveis", "Sortida de l'Edge", ok, "L'Edge ja sona pel cable (triat al mesclador de volum de Windows)");
+            else if ((DateTime.Now - Pcm.SoSpotifyVist()).TotalDays < 30) Afegeix(l, "Serveis", "Sortida de l'Edge", ok, "L'Edge sona pel cable (triat al mesclador de volum de Windows; comprovat el " + Pcm.SoSpotifyVist().ToString("dd/MM HH:mm") + ")");
             else Afegeix(l, "Serveis", "Sortida de l'Edge", avis, "Hearth no pot triar la sortida des de l'Edge. Al mesclador de volum de Windows, posa Microsoft Edge \u25b8 Dispositiu de sortida \u25b8 CABLE Input. (" + so + ")");
         }
         int niv = Pcm.NivellSpotify();

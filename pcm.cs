@@ -69,6 +69,22 @@ public static class Pcm
         return 0;
     }
 
+    // Darrer cop que el so de l'Spotify ha arribat de veritat pel cable (es desa, per al diagnostic)
+    static DateTime soVist = DateTime.MinValue, soDesat = DateTime.MinValue;
+    static void SoVist()
+    {
+        soVist = DateTime.Now;
+        if ((soVist - soDesat).TotalHours < 6) return;
+        soDesat = soVist;
+        try { File.WriteAllText(Path.Combine(CasaServidor.DirDades, "spotify-so.txt"), soVist.ToString("o")); } catch { }
+    }
+    public static DateTime SoSpotifyVist()
+    {
+        if (soVist == DateTime.MinValue)
+            try { DateTime d; string f = Path.Combine(CasaServidor.DirDades, "spotify-so.txt"); if (File.Exists(f) && DateTime.TryParse(File.ReadAllText(f).Trim(), null, System.Globalization.DateTimeStyles.RoundtripKind, out d)) { soVist = d; soDesat = d; } } catch { }
+        return soVist;
+    }
+
     // Pic del so de l'Spotify que arriba (-1 si no s'escolta)
     public static int NivellSpotify()
     {
@@ -128,6 +144,7 @@ public static class Pcm
                         int pic = 0;
                         for (int i = 0; i + 1 < b.Length; i += 32) { int v = (short)(b[i] | (b[i + 1] << 8)); if (v < 0) v = -v; if (v > pic) pic = v; }
                         ff.Nivell = pic * 100 / 32768;
+                        if (ff.Spotify && ff.Nivell > 1) SoVist();
                         lock (ff.Lk) { ff.Seq++; ff.Trossos[ff.Seq % Anell] = b; Monitor.PulseAll(ff.Lk); }
                         if (fet < Tros) break;
                     }
