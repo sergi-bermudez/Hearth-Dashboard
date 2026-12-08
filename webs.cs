@@ -432,7 +432,9 @@ public static class Webs
         lock (c.Lk) { x = (int)c.Cx; y = (int)c.Cy; w = (int)c.Cw; h = (int)c.Ch; if (!c.Retall) { x = 0; y = 0; w = c.W; h = c.H; } }
         w -= w % 2; h -= h % 2;
         string args = "-nostdin -loglevel error -f image2pipe -c:v mjpeg -framerate 10 -i - " +
-            "-vf \"crop=" + w + ":" + h + ":" + x + ":" + y + ",scale='min(1280,iw)':-2\" -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 20 -sc_threshold 0 -an " +
+            // els fotogrames de l'Edge poden venir a una altra mida que la pagina: primer a la mida de la pagina (on es va mesurar
+            // on es el video), despres el retall
+            "-vf \"scale=" + c.W + ":" + c.H + ",crop=" + w + ":" + h + ":" + x + ":" + y + ",scale='min(1280,iw)':-2\" -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 20 -sc_threshold 0 -an " +
             "-f hls -hls_time 2 -hls_list_size 5 -hls_flags delete_segments+omit_endlist -hls_segment_filename \"" + Path.Combine(d.Dir, "s%05d.ts") + "\" \"" + Path.Combine(d.Dir, "index.m3u8") + "\"";
         System.Diagnostics.ProcessStartInfo si = new System.Diagnostics.ProcessStartInfo(ff, args);
         si.UseShellExecute = false; si.CreateNoWindow = true; si.RedirectStandardInput = true; si.RedirectStandardError = true;
