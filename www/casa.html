@@ -372,7 +372,34 @@ function pinta() {
   $('cont').innerHTML = err + (l.length ? '<div id="rj">' + h + '</div>' : (err ? '' : '<div class="gris">' + T('No hi ha cap aparell.') + '</div>'));
   camRefresca();
   grafsCaixes();
+  encaixa();
 }
+/* Els aparells sense graella CSS (iPad amb iOS 9, iPod): les caixes es col·loquen amb JavaScript amb les mateixes regles
+   (4 columnes de costat, 3 dret, 2 al mòbil; mitjana = 2 de ample, gran = 2x2; s'omplen els forats dins del grup) */
+function teGrid() { try { return !!(window.CSS && CSS.supports && CSS.supports('display', 'grid')); } catch (e) { return false; } }
+var FILA = 162;
+function encaixa() {
+  if (teGrid()) return;
+  var gs = document.querySelectorAll('.rjg'), cols = window.innerWidth <= 480 ? 2 : window.innerHeight > window.innerWidth ? 3 : 4;
+  for (var gi = 0; gi < gs.length; gi++) {
+    var g = gs[gi], W = g.offsetWidth, cw = W / cols, oc = [], files = 0, it = g.children;
+    g.style.position = 'relative';
+    for (var i = 0; i < it.length; i++) {
+      var el = it[i], c = el.className, w = /m-[mg]\b/.test(c) ? 2 : 1, h = /m-g\b/.test(c) ? 2 : 1, r, k, lloc = null;
+      if (w > cols) w = cols;
+      for (r = 0; !lloc; r++) for (k = 0; k + w <= cols && !lloc; k++) {
+        var lliure = true;
+        for (var a = 0; a < h && lliure; a++) for (var b = 0; b < w; b++) if (oc[(r + a) * cols + k + b]) { lliure = false; break; }
+        if (lliure) lloc = [r, k];
+      }
+      for (var a2 = 0; a2 < h; a2++) for (var b2 = 0; b2 < w; b2++) oc[(lloc[0] + a2) * cols + lloc[1] + b2] = 1;
+      el.style.position = 'absolute'; el.style.left = Math.round(lloc[1] * cw) + 'px'; el.style.top = lloc[0] * FILA + 'px'; el.style.width = Math.round(w * cw) + 'px';
+      files = Math.max(files, lloc[0] + h);
+    }
+    g.style.height = files * FILA + 'px';
+  }
+}
+window.addEventListener('resize', function () { setTimeout(encaixa, 100); }, false);
 function llistaPantalla() { var ns = $('rj') ? $('rj').querySelectorAll('.ap') : [], o = []; for (var i = 0; i < ns.length; i++) o.push(ns[i].getAttribute('data-id')); return o; }
 function nouGrup() {
   var n = window.prompt(T('Nom del grup'), '');
@@ -454,12 +481,14 @@ function arMou(e) {
     var desti = abansG ? tit : gt.nextSibling;
     if (desti == AR.el || desti == meu) return;
     $('rj').insertBefore(AR.el, desti); $('rj').insertBefore(meu, desti);
+    encaixa();
     return;
   }
   /* una caixa: damunt d'un títol, al començament d'aquell grup; damunt d'una altra caixa, al seu costat */
-  if (esGrup(sota)) { var g = sota.nextSibling; g.insertBefore(AR.el, g.firstChild); return; }
+  if (esGrup(sota)) { var g = sota.nextSibling; g.insertBefore(AR.el, g.firstChild); encaixa(); return; }
   var ample = r.width > sota.parentNode.offsetWidth * .6, abans = ample ? p.y < r.top + r.height / 2 : p.x < r.left + r.width / 2;
   sota.parentNode.insertBefore(AR.el, abans ? sota : sota.nextSibling);
+  encaixa();
 }
 function arFi() {
   if (!AR) return;
