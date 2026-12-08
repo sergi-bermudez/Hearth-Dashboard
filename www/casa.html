@@ -109,19 +109,29 @@ html.sense-flex .ef-fl div{display:inline-block;width:32%}
 .ap.gr .gbts{display:none;position:absolute;right:8px;top:6px}
 .ap.gr.ed .gbts{display:block}
 .ap.gr .gbts button{padding:5px 10px;margin-left:4px;border-radius:10px;font-size:14px;background:rgba(255,255,255,.12);text-transform:none;letter-spacing:0}
-.ap.camit{width:50%}
-.ap.camit.m-p{width:25%}
-.ap.camit.m-g{width:100%}
-.ap.camit>.c{height:auto;padding:0;background:none}
-.ap.efit{width:100%}
-.ap.efit.m-p,.ap.efit.m-m{width:50%}
-.ap.efit>.c{height:auto;padding:0;background:none}
-.ap.efit .ef{margin:0}
-.ap.efit.m-p .ef-bat,.ap.efit.m-m .ef-bat{margin:0 auto 12px}
-.ap.efit.m-p .ef-dades,.ap.efit.m-m .ef-dades{min-width:100%}
-.ap.camit .mides,.ap.efit .mides{bottom:12px;left:12px;right:12px}
-@media (orientation:portrait){ .ap.camit.m-p{width:33.33%} .ap.efit.m-p,.ap.efit.m-m{width:100%} }
-@media (max-width:600px){ .ap.camit,.ap.camit.m-p{width:100%} }
+.ap.camit>.c{padding:0;overflow:hidden;background:#000}
+.ap.camit .cam,.ap.camit .cam .c{position:absolute;left:0;top:0;right:0;bottom:0;width:auto;padding:0;border-radius:0}
+.ap.camit .mides,.ap.efit .mides{bottom:10px;left:10px;right:10px}
+/* EcoFlow amb les mateixes mides que les caixes de Tuya: petita (bateria), mitjana (bateria i dades), gran (tot) */
+.ap.efit>.c{overflow:hidden}
+.efc .bt{width:54px;height:28px;border:2px solid rgba(255,255,255,.75);border-radius:7px;position:relative;padding:2px}
+.efc .bt:after{content:'';position:absolute;right:-6px;top:8px;width:3px;height:8px;border-radius:0 2px 2px 0;background:rgba(255,255,255,.75)}
+.efc .bt i{display:block;height:100%;border-radius:4px;background:#30d158}
+.efc .bt i.mitja{background:#ffd60a}.efc .bt i.baixa{background:#ff453a}
+.efc .pc{font-size:34px;font-weight:300;line-height:1;margin-top:8px}
+.efc .pc small{font-size:16px}
+.efc .nm2{font-size:13px;color:#8d95a1;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.efc .ws{font-size:13px;margin-top:4px;white-space:nowrap}
+.efc .ws b{font-weight:600}
+.efc .dr{position:absolute;left:50%;right:14px;top:14px}
+.efc .dr .ln{font-size:13px;color:#aeb5bf;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.efc .dr .ln b{color:#fff;font-size:18px;font-weight:600;margin-right:4px}
+.efc .bts2{position:absolute;left:14px;right:14px;bottom:12px;white-space:nowrap;overflow:hidden}
+.efc .bts2 button{padding:6px 10px;border-radius:11px;font-size:12px;font-weight:700;margin-right:4px;background:rgba(255,255,255,.1)}
+.efc .bts2 button.on{background:#30d158;color:#06210f}
+.efc .gr2{margin-top:14px}
+.efc .gr2 .ln{font-size:14px;color:#aeb5bf;line-height:1.7}
+.efc .gr2 .ln b{color:#fff;font-weight:600}
 .ap.m-g .c{height:312px}
 .ap .mes{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin-top:8px;font-size:13px}
 .ap .mes div{width:50%;padding:2px 8px 2px 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -332,7 +342,7 @@ function pinta() {
   for (k = 0; k < l.length; k++) {
     var x = l[k];
     if (x.indexOf('g:') == 0) h += grupHtml(x);
-    else if (x == 'ef') h += '<div class="ap efit m-' + (CA.mides.ef || 'g') + (CA.edita ? ' ed' : '') + '" data-id="ef"><div class="c">' + midesHtml('ef', CA.mides.ef || 'g') + '<div id="ef-it">' + efHtml() + '</div></div></div>';
+    else if (x == 'ef') h += '<div class="ap efit m-' + (CA.mides.ef || 'm') + (CA.edita ? ' ed' : '') + '" data-id="ef"><div class="c">' + midesHtml('ef', CA.mides.ef || 'm') + '<div id="ef-it">' + efHtml(CA.mides.ef || 'm') + '</div></div></div>';
     else if (x.indexOf('c:') == 0) { for (i = 0; i < CM.l.length; i++) if ('c:' + CM.l[i].id == x) h += camItem(i); }
     else { i = trobaDisp(x.substring(2)); if (i >= 0) h += rajola(i); }
   }
@@ -719,21 +729,25 @@ function efTemps(m) {
   var a = Math.abs(m), t = a >= 60 ? Math.floor(a / 60) + ' h ' + (a % 60 ? (a % 60) + ' min' : '') : a + ' min';
   return m < 0 ? Tf('{1} per carregar', t) : Tf('{1} de bateria', t);
 }
-function efHtml() {
+function efHtml(m) {
   var d = EF.d;
   if (!d || !d.configurat) return '';
-  if (!d.dades) return '<div class="ef"><div class="ef-dades"><div class="nm">River Max</div><div class="ef-det">' + esc(d.error ? d.error : d.connectat ? T('Esperant les dades de l\'aparell…') : T('Connectant amb EcoFlow…')) + '</div></div></div>';
-  var soc = d.soc == null ? 0 : d.soc, cl = soc < 20 ? ' baixa' : soc < 45 ? ' mitja' : '';
-  return '<div class="ef"><div class="ef-bat"><div class="ef-cos"><div class="ef-pl' + cl + '" style="width:' + Math.max(3, Math.min(100, soc)) + '%"></div></div><div class="ef-pc">' + Math.round(soc) + '<small>%</small></div></div>' +
-    '<div class="ef-dades"><div class="nm">River Max' + (d.online ? '' : ' · ' + esc(T('fora de línia'))) + '</div>' +
-    '<div class="ef-fl"><div><b>' + efW(d.entrada) + '</b><small>' + esc(T('Entra')) + '</small></div><div><b>' + efW(d.sortida) + '</b><small>' + esc(T('Surt')) + '</small></div><div><b>' + esc(d.temp == null ? '–' : Math.round(d.temp) + '°') + '</b><small>' + esc(T('Bateria')) + '</small></div></div>' +
-    '<div class="ef-det">' + esc([efTemps(d.min), d.solar ? Tf('Solar {1}', efW(d.solar)) : '', d.acIn ? Tf('Xarxa {1}', efW(d.acIn)) : '', d.acOut ? Tf('AC {1}', efW(d.acOut)) : '', d.usb ? Tf('USB {1}', efW(d.usb)) : '', d.dcOut ? Tf('12 V {1}', efW(d.dcOut)) : ''].filter(function (x) { return x; }).join(' · ')) + '</div>' +
-    '<div class="ef-bts">' + efBoto('ac', T('Sortida AC'), d.ac) + efBoto('dc', T('Sortida 12 V'), d.dc) + efBoto('xboost', 'X-Boost', d.xboost) + '</div>' +
-    (d.connectat ? '' : '<div class="ef-err">' + esc(d.error || T('Reconnectant…')) + '</div>') + '</div></div>';
+  if (!d.dades) return '<div class="efc"><div class="nm" style="margin-top:0">River Max</div><div class="es">' + esc(d.error ? d.error : d.connectat ? T('Esperant les dades de l\'aparell…') : T('Connectant amb EcoFlow…')) + '</div></div>';
+  var soc = d.soc == null ? 0 : d.soc, cl = soc < 20 ? 'baixa' : soc < 45 ? 'mitja' : '';
+  var bat = '<div class="bt"><i class="' + cl + '" style="width:' + Math.max(4, Math.min(100, soc)) + '%"></i></div><div class="pc">' + Math.round(soc) + '<small>%</small></div>';
+  var nom = '<div class="nm2">River Max' + (d.online ? '' : ' · ' + esc(T('fora de línia'))) + '</div>';
+  var ws = '<div class="ws">↓ <b>' + efW(d.entrada) + '</b> &nbsp;↑ <b>' + efW(d.sortida) + '</b></div>';
+  var bts = '<div class="bts2">' + efBoto('ac', 'AC', d.ac) + efBoto('dc', '12 V', d.dc) + efBoto('xboost', 'X-Boost', d.xboost) + '</div>';
+  var det = [efTemps(d.min), d.solar ? Tf('Solar {1}', efW(d.solar)) : '', d.acIn ? Tf('Xarxa {1}', efW(d.acIn)) : '', d.acOut ? Tf('AC {1}', efW(d.acOut)) : '', d.usb ? Tf('USB {1}', efW(d.usb)) : '', d.dcOut ? Tf('12 V {1}', efW(d.dcOut)) : '', d.temp == null ? '' : Tf('Bateria {1}', Math.round(d.temp) + '°')].filter(function (x) { return x; });
+  if (m == 'p') return '<div class="efc">' + bat + nom + ws + '</div>';
+  if (m == 'm') return '<div class="efc">' + bat + nom + '<div class="dr"><div class="ln"><b>' + efW(d.entrada) + '</b>' + esc(T('Entra')) + '</div><div class="ln"><b>' + efW(d.sortida) + '</b>' + esc(T('Surt')) + '</div><div class="ln">' + esc(det[0] || '') + '</div></div>' + bts + '</div>';
+  var h = '';
+  for (var i = 0; i < det.length; i++) h += '<div class="ln">' + esc(det[i]) + '</div>';
+  return '<div class="efc">' + bat + nom + '<div class="dr"><div class="ln"><b>' + efW(d.entrada) + '</b>' + esc(T('Entra')) + '</div><div class="ln"><b>' + efW(d.sortida) + '</b>' + esc(T('Surt')) + '</div></div><div class="gr2">' + h + '</div>' + bts + (d.connectat ? '' : '<div class="ef-err">' + esc(d.error || T('Reconnectant…')) + '</div>') + '</div>';
 }
 function efPinta() {
   var e = $('ef-it'), hi = efHi('ef');
-  if (e && hi) { e.innerHTML = efHtml(); return; }
+  if (e && hi) { e.innerHTML = efHtml(CA.mides.ef || 'm'); return; }
   if (!!e != hi && !CA.edita && $('cont')) pinta();   /* hi ha d'aparèixer o desaparèixer */
 }
 function efBoto(o, nom, v) { return v == null ? '' : '<button class="' + (v ? 'on' : '') + '" onclick="if(!CA.edita)efOrdre(\'' + o + '\',' + (v ? 0 : 1) + ')">' + esc(nom) + ' · ' + esc(v ? T('Encès') : T('Apagat')) + '</button>'; }

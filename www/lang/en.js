@@ -1,5 +1,6 @@
 /* Hearth · English. Clau: text en català; valor: traducció. */
 TR.en = {
+"Bateria {1}": "Battery {1}",
 "Nom del grup": "Group name",
 "+ Grup": "+ Group",
 "Edita": "Edit",
