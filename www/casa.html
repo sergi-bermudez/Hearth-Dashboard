@@ -115,6 +115,10 @@ html.sense-flex .ef-fl div{display:inline-block;width:32%}
 /* EcoFlow amb les mateixes mides que les caixes de Tuya: petita (bateria), mitjana (bateria i dades), gran (tot) */
 .ap.efit>.c{overflow:hidden}
 .ap.efit .inf{right:8px}
+.efc.p .prow{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
+.efc.p .prow .pc{margin:0 0 0 14px;font-size:30px}
+.efc.p .nm2{margin-top:6px}
+.efc.p .bts2 button{padding:6px 9px}
 .efc .acp{font-size:12px;font-weight:700;margin-top:6px;color:#8d95a1}
 .efc .acp.on{color:#30d158}
 .efc .bt{width:54px;height:28px;border:2px solid rgba(255,255,255,.75);border-radius:7px;position:relative;padding:2px}
@@ -743,7 +747,9 @@ function efHtml(m) {
   var ws = '<div class="ws">↓ <b>' + efW(d.entrada) + '</b> &nbsp;↑ <b>' + efW(d.sortida) + '</b></div>';
   var bts = '<div class="bts2">' + efBoto('ac', 'AC', d.ac) + efBoto('dc', '12 V', d.dc) + efBoto('xboost', 'X-Boost', d.xboost) + '</div>';
   var det = [efTemps(d.min), d.solar ? Tf('Solar {1}', efW(d.solar)) : '', d.acIn ? Tf('Xarxa {1}', efW(d.acIn)) : '', d.acOut ? Tf('AC {1}', efW(d.acOut)) : '', d.usb ? Tf('USB {1}', efW(d.usb)) : '', d.dcOut ? Tf('12 V {1}', efW(d.dcOut)) : '', d.temp == null ? '' : Tf('Bateria {1}', Math.round(d.temp) + '°')].filter(function (x) { return x; });
-  if (m == 'p') return '<div class="efc">' + bat + nom + ws + (d.ac == null ? '' : '<div class="acp' + (d.ac ? ' on' : '') + '">AC · ' + esc(d.ac ? T('Encès') : T('Apagat')) + '</div>') + '</div>';
+  /* petita: bateria i % en una fila, els watts, i les sortides AC i 12 V a la vista */
+  if (m == 'p') return '<div class="efc p"><div class="prow"><div class="bt"><i class="' + cl + '" style="width:' + Math.max(4, Math.min(100, soc)) + '%"></i></div><div class="pc">' + Math.round(soc) + '<small>%</small></div></div>' + nom + ws +
+    '<div class="bts2">' + efBoto('ac', 'AC', d.ac) + efBoto('dc', '12 V', d.dc) + '</div></div>';
   if (m == 'm') return '<div class="efc">' + bat + nom + '<div class="dr"><div class="ln"><b>' + efW(d.entrada) + '</b>' + esc(T('Entra')) + '</div><div class="ln"><b>' + efW(d.sortida) + '</b>' + esc(T('Surt')) + '</div><div class="ln">' + esc(det[0] || '') + '</div></div>' + bts + '</div>';
   var h = '';
   for (var i = 0; i < det.length; i++) h += '<div class="ln">' + esc(det[i]) + '</div>';
