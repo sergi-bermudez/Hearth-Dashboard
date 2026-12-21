@@ -1348,7 +1348,8 @@ function estatCos() {
 function esLat() { var w = window.innerWidth, h = window.innerHeight; return A.ajustos.moll == 'baix' ? false : A.ajustos.moll == 'dreta' ? true : w / h >= 1.55 && w >= 560; }
 /* Més estreta en proporció que un mòbil (els mòbils fan entre 0,45 i 0,56 d'amplada per alçada) */
 function esEstreta() { var w = window.innerWidth, h = window.innerHeight; return w < 560 && h > 0 && w / h < 0.42; }
-function esPetit() { return Math.min(window.innerWidth, window.innerHeight) <= 340 || (window.innerWidth <= 480 && window.innerHeight <= 480); }
+/* una finestra estreta però alta (una barra lateral) no és petita: hi cap tot, en columna */
+function esPetit() { if (esEstreta() && window.innerHeight >= 600) return false; return Math.min(window.innerWidth, window.innerHeight) <= 340 || (window.innerWidth <= 480 && window.innerHeight <= 480); }
 var RZ = null;
 window.addEventListener('resize', function () { clearTimeout(RZ); RZ = setTimeout(function () { if (window.A && A.ajustos) estatCos(); barPos(); }, 200); });
 (function () { var s = document.documentElement.style; if (!('flex' in s) && !('webkitFlex' in s)) document.documentElement.className += ' sense-flex'; })();
@@ -2212,7 +2213,7 @@ function desbordDespres() {
   var sobra = $('dock').getBoundingClientRect().bottom - baix;
   if (sobra <= 0) return;
   if (TV.canal && SONA_RED < 160 && espaiSona() > 130) { SONA_RED += Math.ceil(sobra) + 4; pintaSona(true); return; }
-  if (COMPACTE < 3) { COMPACTE++; dash.className = 'c' + COMPACTE; if (A.ajustos.estil) pintaRapid(); pintaSona(true); return; }
+  if (COMPACTE < (document.body.className.indexOf('estreta') >= 0 ? 1 : 3)) { COMPACTE++; dash.className = 'c' + COMPACTE; if (A.ajustos.estil) pintaRapid(); pintaSona(true); return; }
   if (SONA_RED < 400) { SONA_RED += Math.ceil(sobra) + 4; pintaSona(true); }
 }
 /* Si després de dibuixar encara sobresurt, es redueix i es torna a dibuixar (una vegada) */
