@@ -1096,7 +1096,10 @@ function pintaSistema() {
   var d = C.config, h = '';
   var nom = 'http://' + (d.nomXarxa || 'hearth.local') + ':' + d.port + '/';
   h += '<div style="float:right;margin:0 0 10px 16px">' + QR.svg(nom, 150) + '</div><div class="ip">' + esc(nom) + '</div><div class="gris petit">' + T('Adreça fixa: funciona encara que canviï la IP del PC.') + '</div>';
-  for (var i = 0; i < d.ips.length; i++) h += '<div class="ip" style="font-size:18px;color:#c3c9d2">http://' + esc(d.ips[i]) + ':' + d.port + '/</div>';
+  /* també amb la IP i el port (hi ha mòbils i teles que no troben «.local»): un codi QR per a cada adreça */
+  h += '<div style="clear:both"></div>';
+  for (var i = 0; i < d.ips.length; i++) { var u = 'http://' + d.ips[i] + ':' + d.port + '/';
+    h += '<div style="display:inline-block;vertical-align:top;margin:10px 16px 0 0;text-align:center">' + QR.svg(u, 120) + '<div class="ip" style="font-size:16px;color:#c3c9d2;margin-top:4px">' + esc(u) + '</div></div>'; }
   $('ips').innerHTML = h + '<div style="clear:both"></div>';
   $('clau-desc').textContent = d.clau ? 'Ara hi ha contrasenya: cal per canviar la configuració des d\'un altre dispositiu (des del mateix PC no cal).' :
     'Ara no hi ha contrasenya: qualsevol dispositiu de casa pot canviar la configuració.';
