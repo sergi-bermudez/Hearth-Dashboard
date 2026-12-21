@@ -822,7 +822,7 @@ body.estreta .app .nm{display:none}
   <div class="tv-estat" id="tv-estat"></div>
   <div id="tv-gp" onclick="TV.pausaUsuari = false; var v = $('tv-v'); var p = v.play(); if (p && p['catch']) p['catch'](function () { });"></div>
   <div class="tv-ctl"><span class="directe" id="tv-directe" data-t>DIRECTE</span><div class="nm una" id="tv-nom"></div>
-    <span id="tv-vol"></span><button onclick="castObre()" id="tv-b-cast"></button><button onclick="tvEncaix()" id="tv-b-encaix" class="encaix"></button><button onclick="tvNatiu()" id="tv-b-natiu"></button><button onclick="tvMode('normal')" id="tv-b-petit"></button><button onclick="tvAtura()" id="tv-b-x"></button></div>
+    <span id="tv-vol"></span><button onclick="repPlay(); tvMostraCtl()" id="tv-b-pausa"></button><button onclick="castObre()" id="tv-b-cast"></button><button onclick="tvEncaix()" id="tv-b-encaix" class="encaix"></button><button onclick="tvNatiu()" id="tv-b-natiu"></button><button onclick="tvMode('normal')" id="tv-b-petit"></button><button onclick="tvAtura()" id="tv-b-x"></button></div>
   <div class="tv-vod"><button onclick="vodSalta(-15)" id="tv-b-enr"></button><button class="gp" onclick="repPlay()" id="tv-b-play"></button><button onclick="vodSalta(30)" id="tv-b-end"></button>
     <span class="tm" id="tv-t1"></span><div class="barra-v" onclick="vodCerca(event,this)"><div><div id="tv-prog"></div></div></div><span class="tm" id="tv-t2"></span></div>
   <div class="tv-canals" id="tv-canals"></div>
@@ -2071,7 +2071,8 @@ function tvReprenSiCal() {
   for (var i = 0; i < ts.length; i++) setTimeout(function () { if (TV.canal && v.paused && !TV.pausaUsuari && v.getAttribute('src') && !v.ended) { var p = v.play(); if (p && p['catch']) p['catch'](function () { }); } }, ts[i]);
 }
 function tvBotoPlay() {
-  var v = $('tv-v'), b = $('tv-gp');
+  var v = $('tv-v'), b = $('tv-gp'), bp = $('tv-b-pausa');
+  if (bp) { var ic = v.paused ? 'p' : 'z'; if (bp.getAttribute('data-i') != ic) { bp.setAttribute('data-i', ic); bp.innerHTML = svg(v.paused ? IC.play : IC.pausa); bp.title = T(v.paused ? 'Reprèn' : 'Pausa'); } }
   if (!b.innerHTML) b.innerHTML = svg(IC.play);
   b.style.display = TV.canal && v.paused && v.getAttribute('src') && v.readyState >= 1 ? 'block' : 'none';
 }
