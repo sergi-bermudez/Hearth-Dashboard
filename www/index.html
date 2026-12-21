@@ -762,6 +762,18 @@ body.offline #fora{display:block}
 @media (max-height:520px){ #alarma .al-h{font-size:72px} #alarma .al-b{margin-top:18px} #alarma .al-ic{display:none} }
 body.offline .app.cal-servidor,body.offline #nav div.cal-servidor,body.offline .rt.cal-servidor,body.offline .gb.cal-servidor,body.offline .wg,body.offline #b-tele,body.offline #mini-cast,body.offline #tv-b-cast{opacity:.3}
 @media (max-width:500px){#fora{left:8px;right:8px;width:auto;margin-left:0}}
+/* Finestres molt estretes, més que un mòbil (una barra lateral d'un altre programa, una finestra prima al costat d'una
+   altra): sense notícies, l'hora més petita i el que sona (o les dreceres) al mig, aprofitant l'alçada. Un mòbil normal no hi entra. */
+body.estreta #ticker{display:none !important}
+body.estreta #dash{padding:16px 12px 12px}
+body.estreta .d-cap{-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;align-items:stretch}
+body.estreta #hora{font-size:60px}
+body.estreta #temps{max-width:none;text-align:left;margin:6px 0 0 !important;-webkit-align-self:flex-start;align-self:flex-start}
+body.estreta .d-mig{-webkit-flex:0 1 auto;flex:0 1 auto;min-height:0;overflow:hidden}
+body.estreta #sona{-webkit-flex:1 1 auto;flex:1 1 auto;display:-webkit-flex !important;display:flex !important;-webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:center;justify-content:center;min-height:0;overflow-y:auto}
+body.estreta #rapid .rapid-in{white-space:normal}
+body.estreta .d-dock{padding:8px 6px;border-radius:18px}
+body.estreta .app .nm{display:none}
 </style>
 </head>
 <body class="e-ambient">
@@ -1326,6 +1338,7 @@ function estatCos() {
   if (modeTele()) c.push('tele');
   if (esLat()) c.push('lat');
   if (esPetit()) c.push('petit');
+  if (esEstreta()) c.push('estreta');
   if (window.FORA && FORA.actiu) c.push('offline');
   document.body.className = c.join(' ');
   barPos();
@@ -1333,6 +1346,8 @@ function estatCos() {
 }
 /* Apaïsat de debò (16:9 o més ample, com un mòbil de costat o una tele): el moll a la dreta. L'iPad (4:3) no. */
 function esLat() { var w = window.innerWidth, h = window.innerHeight; return A.ajustos.moll == 'baix' ? false : A.ajustos.moll == 'dreta' ? true : w / h >= 1.55 && w >= 560; }
+/* Més estreta en proporció que un mòbil (els mòbils fan entre 0,45 i 0,56 d'amplada per alçada) */
+function esEstreta() { var w = window.innerWidth, h = window.innerHeight; return w < 560 && h > 0 && w / h < 0.42; }
 function esPetit() { return Math.min(window.innerWidth, window.innerHeight) <= 340 || (window.innerWidth <= 480 && window.innerHeight <= 480); }
 var RZ = null;
 window.addEventListener('resize', function () { clearTimeout(RZ); RZ = setTimeout(function () { if (window.A && A.ajustos) estatCos(); barPos(); }, 200); });
