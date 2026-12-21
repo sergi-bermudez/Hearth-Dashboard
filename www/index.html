@@ -2770,6 +2770,8 @@ setTimeout(comprovaAvisos, 15000);
 setInterval(comprovaAvisos, 30 * 60 * 1000);
 var TELE_AMAGA = { compra: 1, docs: 1, missatges: 1, webs: 1, podcasts: 0 };
 function permesa(id) {
+  /* les apps que has tret d'aquest aparell (Configuració › Aquest aparell) */
+  if (id != 'dash' && id != 'config' && amagadaAqui(id)) return false;
   /* Spotify i WhatsApp estan desactivats fins que s'activen a Configuració */
   if (id == 'spotify' && !A.ajustos.spotify) return false;
   if (id == 'futbol' && A.ajustos.futbol === false) return false;
@@ -2779,6 +2781,7 @@ function permesa(id) {
   if (modeTele() && TELE_AMAGA[id]) return false;
   return !INF.actiu || id == 'dash' || INF.apps.indexOf(id) >= 0;
 }
+function amagadaAqui(id) { try { return (JSON.parse(localStorage.getItem('casa.amaga') || '[]') || []).indexOf(id) >= 0; } catch (e) { return false; } }
 function carregaInfantil() {
   dadesInf(function (d) {
     INF = d || { actiu: false, pin: '', apps: [] };

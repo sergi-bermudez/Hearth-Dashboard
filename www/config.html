@@ -209,6 +209,9 @@ body{background:#000}
       <div class="gris petit" id="dp-desc"></div>
       <details style="margin-top:8px"><summary class="gris petit" style="cursor:pointer">Aparells connectats</summary><div id="dp-llista"></div></details>
     </div>
+    <h2>Apps en aquest aparell</h2>
+    <div class="desc">Les que no marquis no surten en aquest aparell (ni al moll ni a la pantalla d'inici). Els altres aparells no canvien.</div>
+    <div id="dp-apps" class="dp-apps"></div>
     <h2>Pantalla</h2>
     <div class="fila"><label>Sempre encesa</label><label class="check"><input type="checkbox" id="aj-despert"> No deixis que s'adormi mai (per a un marc o un aparell sempre a la vista)</label></div>
     <div class="fila"><label>Moll d'apps</label><select id="aj-moll" class="sel"><option value="">Automàtic (a la dreta si la pantalla és molt apaïsada)</option><option value="baix">Sempre a baix</option><option value="dreta">Sempre a la dreta</option></select></div>
@@ -1360,6 +1363,21 @@ function omplInici() {
   pintaEstils();
   pintaPassis();
 }
+/* apps visibles en aquest aparell (es desa en aquest navegador: cada aparell, les seves) */
+var DP_APPS = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['casa', 'Casa'], ['compra', 'Compra'], ['alarmes', 'Alarmes'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['docs', 'Documents'], ['webs', 'Webs']];
+function dpAmaga() { try { return JSON.parse(localStorage.getItem('casa.amaga') || '[]') || []; } catch (e) { return []; } }
+function dpApps() {
+  var b = $('dp-apps'); if (!b) return; var am = dpAmaga(), h = '';
+  for (var i = 0; i < DP_APPS.length; i++) h += '<label class="check" style="display:inline-block;min-width:160px"><input type="checkbox" ' + (am.indexOf(DP_APPS[i][0]) < 0 ? 'checked ' : '') + 'onchange="dpApp(\'' + DP_APPS[i][0] + '\', this.checked)"> ' + T(DP_APPS[i][1]) + '</label>';
+  b.innerHTML = h;
+}
+function dpApp(id, on) {
+  var am = dpAmaga(), k = am.indexOf(id); if (on && k >= 0) am.splice(k, 1); if (!on && k < 0) am.push(id);
+  try { localStorage.setItem('casa.amaga', JSON.stringify(am)); } catch (e) { }
+  /* la pantalla del Hearth ho aplica ara mateix, sense recarregar (no s'atura el que sona) */
+  try { var P = window.pintaDock ? window : window.parent; if (P && P.pintaDock) { P.pintaDock(); if (P.pintaRapid) P.pintaRapid(); } } catch (e) { }
+}
+setTimeout(dpApps, 0);
 function dpPropi(on) {
   C.dp.propi = !!on;
   if (on) for (var i = 0; i < AJ_DISP.length; i++) { var k = AJ_DISP[i]; if (C.dp.ajustos[k] == null && C.aj[k] != null) C.dp.ajustos[k] = C.aj[k]; }
