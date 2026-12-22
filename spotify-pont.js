@@ -43,6 +43,13 @@ if (!window.__casa) (function () {
     return tria.url;
   };
 
+  // Sona ara? L'Spotify no sempre informa mediaSession.playbackState (queda en 'none'): llavors es mira el botó
+  const sonaAra = () => {
+    const ms = navigator.mediaSession, pp = q('[data-testid="control-button-playpause"]');
+    if (ms && ms.playbackState && ms.playbackState !== 'none') return ms.playbackState === 'playing';
+    return !!pp && /pause|pausa|atur/i.test(pp.getAttribute('aria-label') || '');
+  };
+
   window.__casa = {
     estat() {
       const ms = navigator.mediaSession, m = ms && ms.metadata;
@@ -53,8 +60,7 @@ if (!window.__casa) (function () {
         for (const a of m.artwork) if (a.sizes && /^(2|3)\d\dx/.test(a.sizes)) art = a.src;
       } else if (w) { const i = w.querySelector('img'); if (i) art = i.src; }
       const pp = q('[data-testid="control-button-playpause"]');
-      let sona = ms ? ms.playbackState === 'playing' : false;
-      if ((!ms || ms.playbackState === 'none') && pp) sona = /pause|pausa|atur/i.test(pp.getAttribute('aria-label') || '');
+      const sona = sonaAra();
       return {
         sessio: !q('[data-testid="login-button"]'),
         titol: (m && m.title) || txt('[data-testid="context-item-info-title"]') || txt('[data-testid="context-item-link"]'),
@@ -79,17 +85,19 @@ if (!window.__casa) (function () {
       return { ok: true, alPC: on === 'pc', volum: Math.round(factor * 100), media: media.size };
     },
 
-    ordre(o) {
+    async ordre(o) {
+      const vull = o;
       const mapa = { playpausa: 'control-button-playpause', seg: 'control-button-skip-forward', ant: 'control-button-skip-back',
         aleatori: 'control-button-shuffle', repeteix: 'control-button-repeat' };
       if (o === 'pausa' || o === 'play') {
-        const sona = navigator.mediaSession && navigator.mediaSession.playbackState === 'playing';
-        if ((o === 'pausa') !== sona) return { ok: true };
+        if ((o === 'pausa') !== sonaAra()) return { ok: true };
         o = 'playpausa';
       }
       const b = q('[data-testid="' + mapa[o] + '"]');
       if (!b) return { ok: false, error: 'No trobo el botó' };
       b.click();
+      // aturar ha d'aturar: si al cap d'un moment encara sona, es torna a provar un cop
+      if (vull === 'pausa') { await espera(900); if (sonaAra()) { const c = q('[data-testid="' + mapa[o] + '"]'); if (c) c.click(); await espera(500); } return { ok: !sonaAra() }; }
       return { ok: true };
     },
 
