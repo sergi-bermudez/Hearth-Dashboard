@@ -227,6 +227,12 @@ public static class Spotify
                 case "ordre":
                     CasaServidor.Text(res, Crida("ordre(" + Js(CasaServidor.Q(q, "o")) + ")", 8000), "application/json; charset=utf-8");
                     return;
+                case "volum":
+                    {
+                        int v; if (!int.TryParse(CasaServidor.Q(q, "v"), out v)) v = 100;
+                        CasaServidor.Text(res, Crida("volum(" + Math.Max(0, Math.Min(100, v)) + ")", 8000), "application/json; charset=utf-8");
+                        return;
+                    }
                 case "toca":
                     CasaServidor.Text(res, Crida("toca(" + Js(CasaServidor.Q(q, "uri")) + ")", 20000), "application/json; charset=utf-8");
                     return;
@@ -306,6 +312,7 @@ public static class SoPC
     static Process ff;
     static readonly List<BlockingCollection<byte[]>> clients = new List<BlockingCollection<byte[]>>();
     static Timer aturada;
+    static DateTime engegat = DateTime.MinValue;
     // Els darrers segons de so: s'envien de cop a qui es connecta, perque el reproductor comenci de seguida
     static readonly LinkedList<byte[]> recent = new LinkedList<byte[]>();
     static int recentBytes = 0;
@@ -367,7 +374,7 @@ public static class SoPC
         psi.UseShellExecute = false; psi.CreateNoWindow = true;
         psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
         Process p = Process.Start(psi);
-        ff = p;
+        ff = p; engegat = DateTime.Now;
         DarrerError = "";
         Thread te = new Thread(delegate () { try { string l; while ((l = p.StandardError.ReadLine()) != null) { DarrerError = "ffmpeg: " + l; Console.WriteLine("  " + DarrerError); } } catch { } });
         te.IsBackground = true; te.Start();
@@ -424,6 +431,8 @@ public static class SoPC
         if (Pcm.SpotifyViu()) return;   // l'iPad ja l'escolta a trossos: no capturis dues vegades el mateix dispositiu
         lock (lk)
         {
+            // sense cable d'audio, ffmpeg falla cada vegada: no es torna a provar a cada consulta
+            if ((ff == null || ff.HasExited) && DarrerError != "" && (DateTime.Now - engegat).TotalSeconds < 120) return;
             try { if (ff == null || ff.HasExited) Engega(); } catch { return; }
             if (clients.Count == 0)
             {

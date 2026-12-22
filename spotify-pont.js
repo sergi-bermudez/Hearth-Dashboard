@@ -5,9 +5,21 @@ if (!window.__casa) (function () {
   const media = new Set();
   let sinkId = null;
   let darrerError = '';
+  // Quan l'Spotify sona pels altaveus del PC (sense cable d'àudio), el volum del Hearth es posa aquí:
+  // la web de Spotify continua posant el seu, i a sobre s'hi multiplica el del Hearth.
+  let factor = 1, on = '';   // on: '' (encara no se sap), 'pc' (altaveus) o 'cable'
+  const vd = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+  const seu = new WeakMap();
+  const volumReal = (el) => { try { vd.set.call(el, Math.max(0, Math.min(1, (seu.has(el) ? seu.get(el) : 1) * (on === 'cable' ? 1 : factor)))); } catch (e) {} };
+  const agafa = (el) => { if (!seu.has(el)) seu.set(el, vd.get.call(el)); media.add(el); volumReal(el); };
+  Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+    configurable: true, enumerable: vd.enumerable,
+    get() { return seu.has(this) ? seu.get(this) : vd.get.call(this); },
+    set(v) { vd.set.call(this, v); seu.set(this, +v); media.add(this); volumReal(this); }   // el primer set dona l'error de sempre si el valor no és vàlid
+  });
   const aplica = (el) => { if (sinkId !== null && el.setSinkId && el.sinkId !== sinkId) el.setSinkId(sinkId).catch((e) => { darrerError = String(e && e.message || e); }); };
   const playOriginal = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function () { media.add(this); aplica(this); return playOriginal.apply(this, arguments); };
+  HTMLMediaElement.prototype.play = function () { agafa(this); aplica(this); return playOriginal.apply(this, arguments); };
   // L'Spotify també pot sonar amb Web Audio: cal desviar també els AudioContext
   const ctxs = new Set();
   const aplicaCtx = (c) => { if (sinkId !== null && c.setSinkId && c.sinkId !== sinkId) c.setSinkId(sinkId).catch(() => {}); };
@@ -54,8 +66,17 @@ if (!window.__casa) (function () {
         dur: segons(txt('[data-testid="playback-duration"]')),
         aleatori: (q('[data-testid="control-button-shuffle"]') || {}).getAttribute ? q('[data-testid="control-button-shuffle"]').getAttribute('aria-checked') === 'true' : false,
         anunci: !!q('[data-testid="context-item-info-ad-subtitle"]') || /anunci|advert/i.test(txt('[data-testid="now-playing-widget"]')),
-        reproductor: !!pp
+        reproductor: !!pp,
+        alPC: on === 'pc',
+        volum: Math.round(factor * 100)
       };
+    },
+
+    // volum de l'Spotify als altaveus del PC (0-100)
+    volum(v) {
+      factor = Math.max(0, Math.min(100, +v || 0)) / 100;
+      totsMedia().forEach(agafa);
+      return { ok: true, alPC: on === 'pc', volum: Math.round(factor * 100), media: media.size };
     },
 
     ordre(o) {
@@ -280,7 +301,7 @@ if (!window.__casa) (function () {
 
     async sortida(nom) {
       try { localStorage.setItem('__casaSink', nom || '-'); } catch (e) {}
-      if (!nom) { sinkId = ''; totsMedia().forEach(aplica); ctxs.forEach(aplicaCtx); return { ok: true, sortida: 'PC' }; }
+      if (!nom) { sinkId = ''; on = 'pc'; totsMedia().forEach(agafa); totsMedia().forEach(aplica); ctxs.forEach(aplicaCtx); return { ok: true, sortida: 'PC' }; }
       let l = await navigator.mediaDevices.enumerateDevices();
       // Sense permís, els noms dels aparells surten buits: el demanem un moment
       if (!l.some((x) => x.kind === 'audiooutput' && x.label)) {
@@ -288,8 +309,9 @@ if (!window.__casa) (function () {
         l = await navigator.mediaDevices.enumerateDevices();
       }
       const d = l.find((x) => x.kind === 'audiooutput' && x.label.toLowerCase().indexOf(nom.toLowerCase()) >= 0);
+      if (!d) { on = 'pc'; totsMedia().forEach(agafa); }
       if (!d) return { ok: false, error: 'No trobo la sortida «' + nom + '». Has instal·lat el cable d\'àudio virtual?', aparells: l.filter((x) => x.kind === 'audiooutput').map((x) => x.label || '(sense nom)') };
-      sinkId = d.deviceId;
+      sinkId = d.deviceId; on = 'cable'; totsMedia().forEach(agafa);
       totsMedia().forEach(aplica); ctxs.forEach(aplicaCtx);
       await espera(600);
       const fet = [...media].filter((e) => e.sinkId === sinkId).length;

@@ -1739,23 +1739,26 @@ function spEscolta() {
 function spReconnecta() {
   var it = R.cua[R.pos];
   if (!it || it.k != 'spotify' || !it.u || (it.pcm && USA_PCM)) return;
+  if (SP.estat && SP.estat.alPC) { setTimeout(spReconnecta, 30000); return; }   /* sona al PC: no hi ha so per rebre */
   it.u = api('spotify/so', { t: Date.now() });
   au.src = mitja(it.u); au.play();
 }
-function spAtura() { clearInterval(SP.t); SP.t = null; SP.estat = null; }
+function spAtura() { clearInterval(SP.t); SP.t = null; SP.estat = null; SP.volEnviat = null; }
 function spOrdre(o) { post(api('spotify/ordre', { o: o }), '', function () { setTimeout(spPoll, 500); }, errXarxa(T('controlar el Spotify'))); }
 function spPoll() {
   getJson(api('spotify/estat'), function (d) {
     var it = R.cua[R.pos];
     if (!it || it.k != 'spotify') { spAtura(); return; }
     SP.estat = d; SP.rebut = Date.now();
+    /* un altre aparell n'ha canviat el volum: la barra el segueix; en començar, mana el d'aquest */
+    if (d.alPC && !SP.volT) { if (SP.volEnviat == null) spVolum(); else if (d.volum >= 0 && d.volum != Math.round(SP.volEnviat)) { SP.volEnviat = d.volum; posaVolum(d.volum); } }
     var titol = d.titol || 'Spotify', art = d.art ? imgx(d.art, 400) : '';
     var canvi = it.t != titol || it.art != art;
     it.t = titol; it.s = (d.anunci ? T('Anunci') + ' · ' : '') + (d.artista || (d.sessio ? T('Tria música a l\'app Spotify') : T('Cal iniciar sessió (Configuració)')));
     it.art = art;
     if (canvi) { pintaMini(); if (A.vista == 'dash') pintaSona();  notifica(); }
     iconesPlay(); progres();
-    if (it.u && !it.pcm && au.paused && d.sona) { au.play(); }
+    if (it.u && !it.pcm && au.paused && d.sona && !d.alPC) { au.play(); }
   }, function () { var it = R.cua[R.pos]; if (it && it.k == 'spotify') { it.s = T('Spotify no respon'); pintaMini(); } });
 }
 setInterval(function () { var it = R.cua[R.pos]; if (it && it.k == 'spotify') progres(); }, 1000);
@@ -1779,9 +1782,20 @@ function posaVolum(v) {
   try { au.volume = v / 100; $('tv-v').volume = v / 100; } catch (e) { }
   try { if (PCM.gain) PCM.gain.gain.value = v / 100; } catch (e) { }
   ls('volum', v);
+  spVolum();
   var l = document.querySelectorAll('.vol');
   for (var i = 0; i < l.length; i++) if (+l[i].value != v) l[i].value = v;
   pintaVolum();
+}
+/* l'Spotify que sona directament pels altaveus del PC (sense cable d'àudio): el volum s'hi envia, com a molt cada 150 ms */
+function spAlPC() { var it = R.cua[R.pos]; return !!(!TV.canal && it && it.k == 'spotify' && SP.estat && SP.estat.alPC); }
+function spVolum() {
+  if (!spAlPC() || SP.volT || SP.volEnviat === VOL.v) return;
+  SP.volT = setTimeout(function () {
+    SP.volT = null; if (!spAlPC()) return;
+    var v = Math.round(VOL.v); SP.volEnviat = VOL.v;
+    getJson(api('spotify/volum', { v: v, _: Date.now() }), function () { spVolum(); }, function () { SP.volEnviat = null; });
+  }, 150);
 }
 /* Part plena de la barra de volum (iOS 9 no té ::-webkit-fill) */
 function pintaVolum() {
@@ -2393,7 +2407,8 @@ function radioItem(s) {
   }
   d.u = vies.shift();
   d.alt = vies;
-  if (USA_PCM && !/\.m3u8(\?|$)/i.test(u)) d.pcm = { font: 'radio', u: u };
+  /* a l'iPad, totes pel PC (també les HLS): amb el reproductor natiu, el volum no es podia canviar ni aquí ni des d'un altre aparell */
+  if (USA_PCM && !(/\.m3u8(\?|$)/i.test(u) && PCM.hlsNo && PCM.hlsNo[u])) d.pcm = { font: 'radio', u: u };
   return d;
 }
 function carregaSuggeriments() {
@@ -3488,6 +3503,7 @@ var CTL = { k: '', id: '', t: null, tv: null, castVol: -1 };
 function volControlable() {
   var it = R.cua[R.pos];
   if (TV.canal) return !!VOL.media;
+  if (spAlPC()) return true;
   if (it) return !!(VOL.media || (USA_PCM && PCM.actiu));
   return !!(VOL.media || USA_PCM);
 }
@@ -3680,10 +3696,18 @@ function pcmInicia(params) {
     pcmSegueix(g);
   }, function (st, txt) {
     if (g != PCM.gen) return;
+    if (pcmANatiu(params)) return;
     var e = ''; try { e = JSON.parse(txt).error; } catch (x) { }
     PCM.actiu = false; iconesPlay();
     avis((params.font == 'spotify' ? T('No arriba el so de l\'Spotify des del PC. Mira Configuració ▸ Diagnòstic.') : T('Aquesta emissora no respon. Prova\'n una altra.')) + (e ? ' (' + e + ')' : ''), 8000);
   });
+  return true;
+}
+/* una ràdio HLS que el PC no pot obrir: sona amb el reproductor de l'iPad, com abans (sense control de volum) */
+function pcmANatiu(p) {
+  var it = R.cua[R.pos];
+  if (!p || p.font != 'radio' || !/\.m3u8(\?|$)/i.test(p.u || '') || !it || it.k != 'radio' || !it.pcm || !it.u) return false;
+  (PCM.hlsNo = PCM.hlsNo || {})[p.u] = 1; it.pcm = null; repToca();
   return true;
 }
 function pcmSegueix(g) {
@@ -3698,6 +3722,7 @@ function pcmSegueix(g) {
   x.timeout = 9000;
   x.onload = function () {
     if (g != PCM.gen) return;
+    if (x.status == 410 && !PCM.sona && pcmANatiu(PCM.params)) return;
     if (x.status == 410) { if (esPcmFitxer()) pcmAcabat(g); else pcmInicia(PCM.params); return; }
     if (x.status != 200) { PCM.errors++; setTimeout(function () { pcmSegueix(g); }, 500); return; }
     var sq = +(x.getResponseHeader('X-Seq') || PCM.n), niv = x.getResponseHeader('X-Nivell');
@@ -3753,7 +3778,7 @@ setInterval(function () {
   var it = R.cua[R.pos];
   if (it && it.k == 'podcast' && Date.now() - podT > 10000) { podT = Date.now(); poDesaPos(); }
 }, 1000);
-function sonaPausat() { return PCM.params && (PCM.actiu || PCM.pausat) ? !PCM.sona : au.paused; }
+function sonaPausat() { if (spAlPC()) return !SP.estat.sona; return PCM.params && (PCM.actiu || PCM.pausat) ? !PCM.sona : au.paused; }
 
 /* ---------- Tocs fiables a iOS 9 ----------
    El Safari 9 de vegades decideix què s'ha tocat amb posicions antigues (després que el vídeo

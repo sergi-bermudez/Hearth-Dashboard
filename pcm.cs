@@ -49,7 +49,9 @@ public static class Pcm
             return "-hide_banner -loglevel error -nostdin -re " + xa + ini + "-i \"" + u.Replace("\"", "%22") + "\"" + sortida;
         }
         string extra = u.StartsWith("http") ? "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -rw_timeout 15000000 -user_agent \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Hearth\" " : "";
-        return "-hide_banner -loglevel error -nostdin " + extra + "-i \"" + u.Replace("\"", "%22") + "\"" + sortida;
+        // HLS (m3u8): els segments arriben de cop cada 5-10 s; amb -re el so surt al ritme que sona i no s'entretalla
+        string ritme = u.ToLowerInvariant().Split('?')[0].EndsWith(".m3u8") ? "-re " : "";
+        return "-hide_banner -loglevel error -nostdin " + ritme + extra + "-i \"" + u.Replace("\"", "%22") + "\"" + sortida;
     }
 
     static double Durada(string full)
