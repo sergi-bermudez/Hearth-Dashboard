@@ -3078,6 +3078,8 @@ function instalApp() {
 var ANDROID = /Android/i.test(navigator.userAgent);
 function maximitza() {
   if (!ANDROID || esInstallada() || ls('noMaxim')) return;
+  /* dins d'una altra pàgina (Àgora): taparia els botons de qui ens hi té */
+  try { if (window.self !== window.top) return; } catch (x) { return; }
   var d = document, e = d.documentElement;
   if (d.fullscreenElement || d.webkitFullscreenElement) return;
   try {
