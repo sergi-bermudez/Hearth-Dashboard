@@ -185,6 +185,7 @@ public static class Spotify
         Console.WriteLine("  Spotify: sortida de so " + r);
     }
     public static string UltimaSortida = "";
+    static DateTime reparat = DateTime.MinValue;
 
     // ---------- Finestra ----------
     static void Finestra(bool visible)
@@ -233,6 +234,20 @@ public static class Spotify
                         CasaServidor.Text(res, Crida("volum(" + Math.Max(0, Math.Min(100, v)) + ")", 8000), "application/json; charset=utf-8");
                         return;
                     }
+                case "so-pc":
+                    CasaServidor.Json(res, SoWindows.Mira(CasaServidor.Q(q, "arregla") == "1"));
+                    return;
+                case "repara":   // sona pero no arriba res als altaveus: l'Edge amagat torna a comencar (com a molt, cada 10 min)
+                    lock (lk)
+                    {
+                        if ((DateTime.Now - reparat).TotalMinutes < 10) { CasaServidor.Text(res, "{\"ok\":false}", "application/json"); return; }
+                        reparat = DateTime.Now;
+                    }
+                    Console.WriteLine("  Spotify: no arriba so als altaveus; es reinicia l'Edge amagat");
+                    lock (lk) { if (sessio != null) { sessio.Tanca(); sessio = null; } targetId = null; }
+                    Edge.Reinicia(); Assegura(); Thread.Sleep(5000);
+                    CasaServidor.Text(res, Crida("ordre('play')", 8000), "application/json; charset=utf-8");
+                    return;
                 case "toca":
                     CasaServidor.Text(res, Crida("toca(" + Js(CasaServidor.Q(q, "uri")) + ")", 20000), "application/json; charset=utf-8");
                     return;

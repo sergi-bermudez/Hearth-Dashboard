@@ -560,6 +560,13 @@ body.lleu #tv .tv-ctl,body.lleu #tv .tv-canals,body.lleu #tv .tv-vod{-webkit-tra
   .d-dock .app .bx{width:44px;height:44px;border-radius:12px;max-width:100%}
   .d-dock .app .bx .ic,.d-dock .app .bx svg{width:24px;height:24px}
   #mini .tm{display:none}
+  /* més lloc per al títol: botons i caràtula més petits */
+  #mini{height:62px;padding:6px 10px}
+  #mini .art{width:46px;height:46px;margin-right:9px}
+  #mini .art .ic{left:9px;top:9px}
+  #mini button{padding:7px 5px}
+  #mini button .ic{width:25px;height:25px}
+  body.en-app.sona:not(.petit):not(.lat) #apps{bottom:128px}
   #nav div{font-size:9px}
   #nav .nv-cfg{width:56px}
 }
@@ -1736,6 +1743,21 @@ function spEscolta() {
   SP.t = setInterval(spPoll, 2500);
   spPoll();
 }
+/* en començar a sonar al PC: arriba so als altaveus? Si l'Edge està silenciat al mesclador del Windows, s'arregla; si és el PC, es diu */
+function spSoPC(cop) {
+  if (!spAlPC() || !SP.estat.sona || !(VOL.v > 0)) { SP.comprovat = 0; return; }
+  getJson(api('spotify/so-pc', { arregla: 1, _: Date.now() }), function (r) {
+    if (!spAlPC() || !r) return;
+    if (r.altaveus === false) { avis(T('El PC no té cap sortida de so.'), 8000); return; }
+    if (r.mutPC) { avis(T('El so del PC està silenciat al Windows.'), 8000); return; }
+    if (r.volumPC <= 3) { avis(T('El volum del Windows està a zero al PC.'), 8000); return; }
+    var pic = 0, l = r.edge || [], i; for (i = 0; i < l.length; i++) pic = Math.max(pic, l[i].senyal || 0);
+    if (pic > 0 || !SP.estat.sona) return;
+    if (cop < 3) { setTimeout(function () { spSoPC(cop + 1); }, 5000); return; }
+    avis(T('L\'Spotify no arriba als altaveus: el torno a engegar…'), 9000);
+    post(api('spotify/repara'), '', function () { setTimeout(spPoll, 500); }, function () { });
+  }, function () { });
+}
 function spReconnecta() {
   var it = R.cua[R.pos];
   if (!it || it.k != 'spotify' || !it.u || (it.pcm && USA_PCM)) return;
@@ -1743,7 +1765,7 @@ function spReconnecta() {
   it.u = api('spotify/so', { t: Date.now() });
   au.src = mitja(it.u); au.play();
 }
-function spAtura() { clearInterval(SP.t); SP.t = null; SP.estat = null; SP.volEnviat = null; }
+function spAtura() { clearInterval(SP.t); SP.t = null; SP.estat = null; SP.volEnviat = null; SP.comprovat = 0; }
 function spOrdre(o) { post(api('spotify/ordre', { o: o }), '', function () { setTimeout(spPoll, 500); }, errXarxa(T('controlar el Spotify'))); }
 function spPoll() {
   getJson(api('spotify/estat'), function (d) {
@@ -1758,6 +1780,7 @@ function spPoll() {
     it.art = art;
     if (canvi) { pintaMini(); if (A.vista == 'dash') pintaSona();  notifica(); }
     iconesPlay(); progres();
+    if (d.alPC && d.sona && !SP.comprovat) { SP.comprovat = 1; setTimeout(function () { spSoPC(1); }, 6000); }
     if (it.u && !it.pcm && au.paused && d.sona && !d.alPC) { au.play(); }
   }, function () { var it = R.cua[R.pos]; if (it && it.k == 'spotify') { it.s = T('Spotify no respon'); pintaMini(); } });
 }

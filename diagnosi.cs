@@ -119,6 +119,15 @@ public static class Diagnosi
             else if ((DateTime.Now - Pcm.SoSpotifyVist()).TotalDays < 30) Afegeix(l, "Serveis", "Sortida de l'Edge", ok, "L'Edge sona pel cable (triat al mesclador de volum de Windows; comprovat el " + Pcm.SoSpotifyVist().ToString("dd/MM HH:mm") + ")");
             else Afegeix(l, "Serveis", "Sortida de l'Edge", avis, "Hearth no pot triar la sortida des de l'Edge. Al mesclador de volum de Windows, posa Microsoft Edge \u25b8 Dispositiu de sortida \u25b8 CABLE Input. (" + so + ")");
         }
+        if (Activa("spotify") && Edge.Viu())
+        {
+            try
+            {
+                Dictionary<string, object> sw = SoWindows.Mira(false);
+                Afegeix(l, "Serveis", "So del PC", sw.ContainsKey("mutPC") && (bool)sw["mutPC"] ? avis : ok, new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(sw));
+            }
+            catch (Exception e) { Afegeix(l, "Serveis", "So del PC", avis, e.Message); }
+        }
         int niv = Pcm.NivellSpotify();
         if (niv >= 0) Afegeix(l, "Serveis", "So de l'Spotify", niv > 0 ? ok : avis, niv > 0 ? "Arriba so del cable (" + niv + "%)" : "Arriba silenci: l'Spotify no sona pel cable, est\u00e0 en pausa");
         Afegeix(l, "Serveis", "WhatsApp", Activa("whatsapp") ? ok : off, Activa("whatsapp") ? "Activat" : "Desactivat");

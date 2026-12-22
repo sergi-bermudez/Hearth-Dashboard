@@ -70,5 +70,7 @@ a{color:#7fb0ff}
 ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.3)}
 ::-webkit-scrollbar-button,::-webkit-scrollbar-corner{display:none;background:transparent}
 html{scrollbar-color:rgba(255,255,255,.18) transparent;scrollbar-width:thin}
+/* on el navegador sap fer la barra d'aquí dalt (8 px, sense fletxes), aquesta i no la del Windows */
+@supports selector(::-webkit-scrollbar){html{scrollbar-color:auto;scrollbar-width:auto}}
 .pest,.filtre,.esc{scrollbar-width:none}
 .pest::-webkit-scrollbar,.filtre::-webkit-scrollbar,.esc::-webkit-scrollbar{height:0;display:none}
