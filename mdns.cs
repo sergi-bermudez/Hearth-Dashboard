@@ -56,7 +56,12 @@ public static class Mdns
                 try { udp.JoinMulticastGroup(Grup); } catch { }
                 Anuncia();
                 // Si despres s'activa el punt d'acces o canvia la xarxa, s'hi torna a apuntar
-                rejunta = new Timer(delegate { foreach (IPAddress a in Adreces(true)) { try { udp.JoinMulticastGroup(Grup, a); } catch { } } }, null, 60000, 60000);
+                if (rejunta != null) rejunta.Dispose();
+                rejunta = new Timer(delegate
+                {
+                    foreach (IPAddress a in Adreces(true)) { try { udp.JoinMulticastGroup(Grup, a); } catch { } }
+                    if (Empremta() != anunciades) Anuncia();
+                }, null, 60000, 60000);
                 while (true)
                 {
                     IPEndPoint de = new IPEndPoint(IPAddress.Any, 0);
@@ -116,22 +121,44 @@ public static class Mdns
             byte[] r = Resposta(b[0], b[1], de.Address);
             if (r == null) return;
             if (unicast || de.Port != 5353) udp.Send(r, r.Length, de);
-            else udp.Send(r, r.Length, new IPEndPoint(Grup, 5353));
+            else EnviaGrup(r, Tria(de.Address));
             return;
         }
     }
 
-    // Resposta amb un registre A: la IP de la xarxa d'on ve la pregunta (si n'hi ha diverses)
-    static byte[] Resposta(byte id0, byte id1, IPAddress qui)
+    // La IP del PC a la mateixa xarxa que l'aparell que pregunta (inclou el punt d'acces del PC)
+    static IPAddress Tria(IPAddress qui)
     {
         List<IPAddress> l = Adreces();
         IPAddress tria = l.Count > 0 ? l[0] : null;
         if (qui != null)
         {
-            // La IP de la mateixa xarxa que l'aparell que pregunta (inclou el punt d'acces del PC)
             byte[] q = qui.GetAddressBytes();
             foreach (IPAddress a in Adreces(true)) { byte[] x = a.GetAddressBytes(); if (x[0] == q[0] && x[1] == q[1] && x[2] == q[2]) { tria = a; break; } }
         }
+        return tria;
+    }
+
+    // Al grup, per la xarxa que toca: si no es diu quina, el Windows en tria una (amb el punt d'acces engegat,
+    // la resposta podia sortir per alli i no arribar mai a la Wi-Fi de casa)
+    static readonly object pany = new object();
+    static void EnviaGrup(byte[] r, IPAddress per)
+    {
+        lock (pany)
+        {
+            try { if (per != null) udp.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, per.GetAddressBytes()); } catch { }
+            udp.Send(r, r.Length, new IPEndPoint(Grup, 5353));
+        }
+    }
+
+    static string anunciades = "";
+    static string Empremta() { string t = ""; foreach (IPAddress a in Adreces(true)) t += a + " "; return t; }
+
+    static byte[] Resposta(byte id0, byte id1, IPAddress qui) { return Paquet(Tria(qui)); }
+
+    // Resposta amb un registre A
+    static byte[] Paquet(IPAddress tria)
+    {
         if (tria == null) return null;
         List<byte> r = new List<byte>();
         r.AddRange(new byte[] { 0, 0, 0x84, 0x00, 0, 0, 0, 1, 0, 0, 0, 0 });
@@ -142,13 +169,14 @@ public static class Mdns
         return r.ToArray();
     }
 
+    // S'anuncia a cada xarxa del PC amb la IP que hi te
     static void Anuncia()
     {
-        try
+        anunciades = Empremta();
+        for (int i = 0; i < 2; i++)
         {
-            byte[] r = Resposta(0, 0, null);
-            if (r != null) for (int i = 0; i < 2; i++) { udp.Send(r, r.Length, new IPEndPoint(Grup, 5353)); Thread.Sleep(1000); }
+            foreach (IPAddress a in Adreces(true)) { try { byte[] r = Paquet(a); EnviaGrup(r, a); } catch { } }
+            Thread.Sleep(1000);
         }
-        catch { }
     }
 }
