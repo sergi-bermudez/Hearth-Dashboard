@@ -297,7 +297,7 @@ public static class EcoFlow
         if (ctx.Request.HttpMethod == "POST")
         {
             string cos;
-            using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) cos = sr.ReadToEnd();
+            using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) cos = sr.ReadToEnd();
             Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(cos) as Dictionary<string, object>;
             if (d == null) { CasaServidor.Error(ctx.Response, 400, "JSON"); return; }
             if (d.ContainsKey("correu")) a["correu"] = S(d, "correu").Trim();

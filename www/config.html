@@ -416,6 +416,15 @@ body{background:#000}
     <div id="ips"></div>
   </div>
 
+  <div class="sec" id="s-mobils">
+    <h2>Mòbils vinculats</h2>
+    <div class="desc">L'app del mòbil troba aquest Hearth encara que canviï d'adreça, i el distingeix dels altres que tinguis pel seu nom.</div>
+    <div class="fila"><label>Nom d'aquest Hearth</label><input type="text" id="mv-nom" maxlength="40" placeholder="Casa, Feina…"><button onclick="mvNom()">Desar</button></div>
+    <div id="mv-llista" style="margin:14px 0"></div>
+    <div id="mv-qr" style="display:none;text-align:center;margin:14px 0"></div>
+    <div class="peu" style="text-align:left"><button class="pri" id="mv-boto" onclick="mvCodi()">Vincula un mòbil</button></div>
+  </div>
+
   <div class="sec" id="s-diagnosi">
     <h2>Diagnòstic</h2>
     <details style="margin:8px 0 14px"><summary class="gris" style="cursor:pointer">Registre del so d'aquest aparell (si la música o la ràdio es talla)</summary><pre id="reg-so" style="white-space:pre-wrap;font-size:12px;max-height:320px;overflow:auto;background:rgba(0,0,0,.25);padding:8px;border-radius:8px;-webkit-user-select:text;user-select:text"></pre></details>
@@ -1108,6 +1117,32 @@ function pintaSistema() {
       (e.minuts < 60 ? e.minuts + ' min' : Math.floor(e.minuts / 60) + ' h');
   });
 }
+/* ---------- Mòbils vinculats ---------- */
+var MV = { t: null, n: -1 };
+function mvData(ms) { var d = new Date(ms); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); }
+function mvCarrega() {
+  getJson(api('admin/aparells/llista'), function (d) {
+    if (document.activeElement != $('mv-nom')) $('mv-nom').value = d.nom || '';
+    var l = d.aparells || [], h = '';
+    for (var i = 0; i < l.length; i++) h += '<div class="fila"><label style="flex:1">' + esc(l[i].nom) + ' <span class="gris petit">' + T('Darrera vegada:') + ' ' + mvData(l[i].vist) + '</span></label><button onclick="mvTreu(\'' + esc(l[i].id) + '\')">' + T('Treu') + '</button></div>';
+    $('mv-llista').innerHTML = h || '<div class="gris">' + T('Encara no hi ha cap mòbil vinculat.') + '</div>';
+    if (MV.n >= 0 && l.length > MV.n) { mvTanca(); avis(T('Mòbil vinculat')); }
+    if (MV.t) MV.n = l.length;
+  }, errXarxa(T('carregar')));
+}
+function mvNom() { post(api('admin/aparells/nom', { nom: $('mv-nom').value }), '', function () { avis(T('Desat')); mvCarrega(); }, errXarxa(T('desar'))); }
+function mvTreu(id) { if (!confirm(T('Aquest mòbil deixarà de tenir accés. Vols treure\'l?'))) return; post(api('admin/aparells/treu', { id: id }), '', mvCarrega, errXarxa(T('desar'))); }
+function mvTanca() { clearInterval(MV.t); MV.t = null; MV.n = -1; $('mv-qr').style.display = 'none'; $('mv-qr').innerHTML = ''; $('mv-boto').style.display = ''; }
+function mvCodi() {
+  post(api('admin/aparells/codi'), '', function (t) {
+    var d = JSON.parse(t), fi = Date.now() + d.segons * 1000;
+    $('mv-qr').innerHTML = QR.svg(d.qr, 240) + '<div class="gris petit" style="margin-top:8px">' + T('Escaneja\'l amb l\'app del mòbil. Val 5 minuts i un sol cop.') + '</div>';
+    $('mv-qr').style.display = ''; $('mv-boto').style.display = 'none';
+    clearInterval(MV.t); MV.n = -1;
+    MV.t = setInterval(function () { if (Date.now() > fi || !$('mv-qr').offsetWidth) { mvTanca(); return; } mvCarrega(); }, 2500);
+    mvCarrega();
+  }, function (st) { avis(st == 403 ? T('Obre aquesta pàgina al PC del Hearth, o posa-hi primer una contrasenya.') : T('No s\'ha pogut crear el codi')); });
+}
 function reindexa() { post(api('admin/reindexa'), '', function () { avis('Indexant fotos…'); setTimeout(function () { if (Casa) Casa.fotosRecarrega(); pintaSistema(); }, 4000); }, errXarxa('indexar')); }
 function esborraMinis() {
   if (!confirm('Esborrar totes les miniatures? Es tornaran a crear quan calgui.')) return;
@@ -1137,7 +1172,7 @@ var MENU = [
   ['Connexions', [['casa', 'Casa (Tuya / Smart Life)', ICM.casa, '#ff9f0a'], ['ecoflow', 'EcoFlow', 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM11 20v-5.5H9L13 7v5.5h2L11 20z', '#30d158'], ['spotify', 'Spotify', IC.spotify, '#1db954'], ['whatsapp', 'Missatges', IC.missatges, '#25d366']]],
   ['Compra', [['compra', 'Botigues i preus', 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42a.25.25 0 01-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0020 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z', '#ff9f0a']]],
   ['Família', [['infantil', 'Mode infantil', ICM.nen, '#ffd60a']]],
-  ['Sistema', [['diagnosi', 'Diagnòstic', 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z', '#30d158'], ['sistema', 'Servidor', ICM.servidor, '#8e8e93'], ['actualitza', 'Actualitzacions', ICM.refresca, '#636366'], ['app', 'Instal·lar com a app', ICM.baixa, '#0a84ff'], ['fotosidx', 'Índex de fotos', IC.fotos, '#8e8e93'], ['clau', 'Contrasenya', ICM.cadenat, '#636366']]]
+  ['Sistema', [['diagnosi', 'Diagnòstic', 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z', '#30d158'], ['sistema', 'Servidor', ICM.servidor, '#8e8e93'], ['mobils', 'Mòbils vinculats', ICM.baixa, '#30d158'], ['actualitza', 'Actualitzacions', ICM.refresca, '#636366'], ['app', 'Instal·lar com a app', ICM.baixa, '#0a84ff'], ['fotosidx', 'Índex de fotos', IC.fotos, '#8e8e93'], ['clau', 'Contrasenya', ICM.cadenat, '#636366']]]
 ];
 function estret() { return window.innerWidth <= 760; }
 function pintaMenu() {
@@ -1226,6 +1261,7 @@ function obreSec(id) {
   if (id == 'temporitzador') setTimeout(function () { $('son-tot').checked = ls('sonTot') !== false; sonPinta(); }, 0);
   if (!$('s-' + id)) id = 'inici';
   if (id == 'compra') btCarrega();
+  if (id == 'mobils') mvCarrega(); else if (MV.t) mvTanca();
   CFG.sec = id; ls('cfg.sec', id);
   var l = document.querySelectorAll('.sec');
   for (var i = 0; i < l.length; i++) if (l[i].id != 's-acces') l[i].className = 'sec' + (l[i].id == 's-' + id ? ' on' : '');

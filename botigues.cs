@@ -361,7 +361,7 @@ public static class Botigues
             // Rep una llista de conceptes ("leite meio gordo -chocolate") i, per a cada un,
             // torna les opcions m\u00e9s barates (per preu unitari) i la millor de cada botiga
             string text;
-            using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+            using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) text = sr.ReadToEnd();
             object[] qs = Js().DeserializeObject(text) as object[];
             Dictionary<string, object> c = Cataleg();
             object[] prods = c != null && c.ContainsKey("prod") ? c["prod"] as object[] : null;
@@ -444,7 +444,7 @@ public static class Botigues
         if (nom == "botigues" && ctx.Request.HttpMethod == "POST")
         {
             string text;
-            using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+            using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) text = sr.ReadToEnd();
             object d = Js().DeserializeObject(text);
             File.WriteAllText(Ruta("botigues_cfg.json"), Js().Serialize(d), new UTF8Encoding(false));
             CasaServidor.Json(res, CasaServidor.Dic("ok", true));
@@ -490,7 +490,7 @@ public static class Botigues
         {
             string id = CasaServidor.Q(q, "b");
             string text;
-            using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+            using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) text = sr.ReadToEnd();
             object[] items = Js().DeserializeObject(text) as object[];
             if (items == null || items.Length == 0) { CasaServidor.Error(res, 400, "No hi ha productes"); return; }
             lock (lk) { if (cistellEstat != null && cistellEstat.ContainsKey("fent") && (bool)cistellEstat["fent"]) { CasaServidor.Error(res, 409, "Ja s'esta omplint un carro"); return; } }

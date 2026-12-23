@@ -117,8 +117,12 @@ public static class Mdns
             int tipus = b[o] << 8 | b[o + 1], classe = (b[o + 2] << 8 | b[o + 3]) & 0x7FFF;
             bool unicast = (b[o + 2] & 0x80) != 0;
             o += 4;
-            if (!string.Equals(n, jo, StringComparison.OrdinalIgnoreCase) || (tipus != 1 && tipus != 255) || classe != 1) continue;
-            byte[] r = Resposta(b[0], b[1], de.Address);
+            if (classe != 1) continue;
+            bool delServei = (string.Equals(n, Servei, StringComparison.OrdinalIgnoreCase) && (tipus == 12 || tipus == 255))
+                || (string.Equals(n, Instancia, StringComparison.OrdinalIgnoreCase) && (tipus == 33 || tipus == 16 || tipus == 255))
+                || (string.Equals(n, Amfitrio, StringComparison.OrdinalIgnoreCase) && (tipus == 1 || tipus == 255));
+            if (!delServei && (!string.Equals(n, jo, StringComparison.OrdinalIgnoreCase) || (tipus != 1 && tipus != 255))) continue;
+            byte[] r = delServei ? PaquetServei(Tria(de.Address)) : Resposta(b[0], b[1], de.Address);
             if (r == null) return;
             if (unicast || de.Port != 5353) udp.Send(r, r.Length, de);
             else EnviaGrup(r, Tria(de.Address));
@@ -169,13 +173,49 @@ public static class Mdns
         return r.ToArray();
     }
 
+    // ---------- Servei _hearth._tcp (DNS-SD) ----------
+    // Els Android no saben obrir «hearth.local», pero si que busquen serveis. A mes, si n'hi ha mes d'un (casa, feina,
+    // portatil), cadascun es distingeix pel seu identificador. L'amfitrio es unic: «hearth.local» el poden tenir tots.
+    const string Servei = "_hearth._tcp.local";
+    static string Amfitrio { get { return "hearth-" + Aparells.Id + ".local"; } }
+    static string Instancia { get { return "hearth-" + Aparells.Id + "." + Servei; } }
+
+    static void PosaNom(List<byte> r, string n)
+    {
+        foreach (string part in n.Split('.')) { byte[] p = Encoding.UTF8.GetBytes(part); r.Add((byte)p.Length); r.AddRange(p); }
+        r.Add(0);
+    }
+    static void Registre(List<byte> r, string n, int tipus, bool unic, List<byte> dades)
+    {
+        PosaNom(r, n);
+        r.AddRange(new byte[] { 0, (byte)tipus, (byte)(unic ? 0x80 : 0), 1, 0, 0, 0, 120, (byte)(dades.Count >> 8), (byte)dades.Count });
+        r.AddRange(dades);
+    }
+    static void PosaText(List<byte> r, string t) { byte[] b = Encoding.UTF8.GetBytes(t); int n = Math.Min(255, b.Length); r.Add((byte)n); for (int i = 0; i < n; i++) r.Add(b[i]); }
+
+    static byte[] PaquetServei(IPAddress ip)
+    {
+        if (ip == null) return null;
+        List<byte> r = new List<byte>(), d = new List<byte>();
+        r.AddRange(new byte[] { 0, 0, 0x84, 0x00, 0, 0, 0, 4, 0, 0, 0, 0 });
+        PosaNom(d, Instancia); Registre(r, Servei, 12, false, d);                                   // PTR
+        d = new List<byte>(); int p = CasaServidor.PortHttp;
+        d.AddRange(new byte[] { 0, 0, 0, 0, (byte)(p >> 8), (byte)p }); PosaNom(d, Amfitrio); Registre(r, Instancia, 33, true, d);   // SRV
+        d = new List<byte>(); PosaText(d, "id=" + Aparells.Id); PosaText(d, "nom=" + Aparells.Nom); PosaText(d, "v=1"); Registre(r, Instancia, 16, true, d);   // TXT
+        d = new List<byte>(ip.GetAddressBytes()); Registre(r, Amfitrio, 1, true, d);                // A
+        return r.ToArray();
+    }
+
+    public static string IpPrincipal(IPAddress qui) { IPAddress a = Tria(qui); return a == null ? null : a.ToString(); }
+    public static void Reanuncia() { if (udp != null) ThreadPool.QueueUserWorkItem(delegate { try { Anuncia(); } catch { } }); }
+
     // S'anuncia a cada xarxa del PC amb la IP que hi te
     static void Anuncia()
     {
         anunciades = Empremta();
         for (int i = 0; i < 2; i++)
         {
-            foreach (IPAddress a in Adreces(true)) { try { byte[] r = Paquet(a); EnviaGrup(r, a); } catch { } }
+            foreach (IPAddress a in Adreces(true)) { try { EnviaGrup(Paquet(a), a); EnviaGrup(PaquetServei(a), a); } catch { } }
             Thread.Sleep(1000);
         }
     }

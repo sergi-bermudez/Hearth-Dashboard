@@ -68,6 +68,7 @@ public static class CasaServidor
     static readonly object FotoLock = new object();
     internal static readonly object DadesLock = new object();
     internal static int PortHttp { get { return Port; } }
+    internal static bool TeClau { get { return !string.IsNullOrEmpty(Clau); } }
     static Dictionary<string, string> FotoCache;
     static List<object[]> FotoLlista;
     static DateTime FotoEscaneig = DateTime.MinValue;
@@ -191,12 +192,16 @@ public static class CasaServidor
             Dictionary<string, string> q = Consulta(qs);
             cami = Uri.UnescapeDataString(cami);
             // El Chromecast necessita CORS per reproduir HLS; mai per a l'administracio
-            if (!cami.StartsWith("/api/admin")) { try { res.AddHeader("Access-Control-Allow-Origin", "*"); } catch { } }
+            string nomApi = cami.StartsWith("/api/") ? cami.Substring(5) : "";
+            if (nomApi == "" || !Aparells.Privada(nomApi)) { try { res.AddHeader("Access-Control-Allow-Origin", "*"); } catch { } }
             if (cami.StartsWith("/api/"))
             {
                 if (!cami.StartsWith("/api/mini") && !cami.StartsWith("/api/x"))
                     Console.WriteLine(DateTime.Now.ToString("HH:mm:ss") + " " + ctx.Request.HttpMethod + " " + cami);
-                Api(cami.Substring(5), q, ctx);
+                if (Aparells.DUnaAltraWeb(ctx.Request, nomApi)) { Error(res, 403, "Una altra web no pot donar ordres a Hearth"); return; }
+                if (!Aparells.Comprova(ctx)) return;
+                if (Aparells.Api(nomApi, q, ctx)) return;
+                Api(nomApi, q, ctx);
             }
             else if (cami.StartsWith("/f/"))
             {
@@ -293,7 +298,7 @@ public static class CasaServidor
                     if (nomf == "") nomf = "fitxer_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
                     string desti = NoRepetit(Path.Combine(dir, nomf));
                     using (FileStream fs = new FileStream(desti, FileMode.CreateNew))
-                        ctx.Request.InputStream.CopyTo(fs, 65536);
+                        Aparells.Cos(ctx).CopyTo(fs, 65536);
                     if (string.Equals(c, "fotos", StringComparison.OrdinalIgnoreCase)) FotoEscaneig = DateTime.MinValue;
                     Dictionary<string, object> d = new Dictionary<string, object>();
                     d["ok"] = true; d["nom"] = Path.GetFileName(desti);
@@ -308,7 +313,7 @@ public static class CasaServidor
                     if (post)
                     {
                         string text;
-                        using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+                        using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) text = sr.ReadToEnd();
                         lock (DadesLock)
                         {
                             // c\u00f2pia de l'anterior, per si de cas (p. ex. una llista de la compra trepitjada)
@@ -367,6 +372,7 @@ public static class CasaServidor
         HttpListenerResponse res = ctx.Response;
         if (!string.IsNullOrEmpty(Clau) && !ctx.Request.IsLocal && ctx.Request.Headers["X-Clau"] != Clau) { Error(res, 401, "Cal la contrasenya"); return; }
         bool post = ctx.Request.HttpMethod == "POST";
+        if (nom.StartsWith("aparells/")) { Aparells.Admin(nom.Substring(9), q, ctx); return; }
         if (nom.StartsWith("spotify/")) { Spotify.Admin(nom.Substring(8), q, ctx); return; }
         if (nom.StartsWith("gfotos/")) { GFotos.Admin(nom.Substring(7), q, ctx); return; }
         if (nom == "youtube/instal-la") { YouTube.Api("instal-la", q, ctx); return; }
@@ -420,7 +426,7 @@ public static class CasaServidor
                     if (post)
                     {
                         string text;
-                        using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+                        using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) text = sr.ReadToEnd();
                         Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(text) as Dictionary<string, object>;
                         if (d == null) { Error(res, 400, "JSON"); return; }
                         object v;

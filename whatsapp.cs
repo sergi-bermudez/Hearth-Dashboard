@@ -150,7 +150,7 @@ public static class WhatsApp
                 case "envia":
                     {
                         string text;
-                        using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+                        using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) text = sr.ReadToEnd();
                         if (text.Trim() == "") { CasaServidor.Error(res, 400, "Missatge buit"); return; }
                         try { ObreXat(CasaServidor.Q(q, "xat")); } catch { }
                         CasaServidor.Text(res, Crida("envia(" + Js(CasaServidor.Q(q, "xat")) + "," + Js(text) + ")", 20000), ct);

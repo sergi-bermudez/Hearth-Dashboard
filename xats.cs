@@ -170,7 +170,7 @@ public static class Xats
                 case "envia":
                     {
                         string text;
-                        using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+                        using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) text = sr.ReadToEnd();
                         if (text.Trim() == "") { CasaServidor.Error(res, 400, "Missatge buit"); return; }
                         string xat = CasaServidor.Q(q, "xat");
                         try { ObreXat(s, xat); } catch { }

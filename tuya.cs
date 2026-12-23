@@ -269,7 +269,7 @@ public static class Tuya
         if (ctx.Request.HttpMethod == "POST")
         {
             string cos;
-            using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) cos = sr.ReadToEnd();
+            using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) cos = sr.ReadToEnd();
             Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(cos) as Dictionary<string, object>;
             if (d == null) { CasaServidor.Error(res, 400, "JSON"); return; }
             foreach (string k in new string[] { "id", "regio", "uid" }) if (d.ContainsKey(k)) a[k] = S(d, k);
@@ -307,7 +307,7 @@ public static class Tuya
                     {
                         // Cos: {"id":"...","codi":"switch_led","valor":true}
                         string cos;
-                        using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) cos = sr.ReadToEnd();
+                        using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) cos = sr.ReadToEnd();
                         Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(cos) as Dictionary<string, object>;
                         string id = S(d, "id"), codi = S(d, "codi");
                         if (id == "" || codi == "") { CasaServidor.Error(res, 400, "Falta l'aparell"); return; }

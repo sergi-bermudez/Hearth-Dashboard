@@ -99,7 +99,7 @@ public static class Pantalles
         if (nom == "envia" && ctx.Request.HttpMethod == "POST")
         {
             string a = CasaServidor.Q(q, "a"), text;
-            using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+            using (StreamReader sr = new StreamReader(Aparells.Cos(ctx), Encoding.UTF8)) text = sr.ReadToEnd();
             JavaScriptSerializer js = new JavaScriptSerializer();
             js.MaxJsonLength = int.MaxValue;
             object o = js.DeserializeObject(text);
