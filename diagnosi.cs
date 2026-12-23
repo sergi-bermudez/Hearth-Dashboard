@@ -81,7 +81,7 @@ public static class Diagnosi
             Afegeix(l, "Servidor", "Espai lliure al disc", gb < 2 ? err : gb < 10 ? avis : ok, gb.ToString("0.0") + " GB a " + di.Name);
         }
         catch { }
-        string[][] cs = new string[][] { new string[] { "fotos", "Fotos" }, new string[] { "musica", "M\u00fasica" }, new string[] { "pelis", "Pel\u00b7l\u00edcules" }, new string[] { "documents", "Documents" } };
+        string[][] cs = new string[][] { new string[] { "fotos", "Fotos" }, new string[] { "musica", "M\u00fasica" }, new string[] { "pelis", "Pel\u00b7l\u00edcules" } };
         foreach (string[] c in cs)
         {
             string r = CasaServidor.RutaArrel(c[0]);

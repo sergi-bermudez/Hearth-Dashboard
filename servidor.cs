@@ -63,7 +63,7 @@ public static class CasaServidor
     internal static string DirArrel { get { return Path.GetDirectoryName(Www.TrimEnd('\\')); } }
     static int Port = 8080;
     static DateTime Arrencada = DateTime.Now;
-    static readonly string[] Categories = { "pelis", "musica", "fotos", "documents" };
+    static readonly string[] Categories = { "pelis", "musica", "fotos" };
     static readonly SemaphoreSlim Sem = new SemaphoreSlim(2);
     static readonly object FotoLock = new object();
     internal static readonly object DadesLock = new object();
@@ -93,8 +93,6 @@ public static class CasaServidor
             noves["pelis"] = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
             noves["musica"] = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
             noves["fotos"] = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-            noves["documents"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Casa");
-            try { Directory.CreateDirectory(noves["documents"]); } catch { }
             Arrels = noves;
             DesaConfig();
             return;
@@ -105,6 +103,8 @@ public static class CasaServidor
         if (d.TryGetValue("carpetes", out v) && v is Dictionary<string, object>)
             foreach (KeyValuePair<string, object> kv in (Dictionary<string, object>)v)
                 if (kv.Value != null && kv.Value.ToString().Trim() != "") noves[kv.Key] = kv.Value.ToString().Trim();
+        // L'editor de documents es va treure (4.52.0): la seva carpeta ja no es comparteix encara que surti a config.json
+        noves.Remove("documents");
         Arrels = noves;
     }
 
@@ -123,6 +123,8 @@ public static class CasaServidor
         ConfigRuta = config; Www = www; Dades = dades; Minis = Path.Combine(dades, "miniatures");
         Directory.CreateDirectory(Dades); Directory.CreateDirectory(Minis);
         CarregaConfig();
+        // L'actualitzador no esborra fitxers: treu la pagina de l'editor de documents, que ja no existeix
+        try { File.Delete(Path.Combine(Www, "docs.html")); } catch { }
         int port = Port;
         Console.WriteLine("");
         Console.WriteLine("  SERVIDOR CASA");
@@ -298,40 +300,6 @@ public static class CasaServidor
                     Json(res, d);
                     return;
                 }
-            case "desar":
-                {
-                    if (!post) { Error(res, 405, "POST"); return; }
-                    if (!string.Equals(c, "documents", StringComparison.OrdinalIgnoreCase)) { Error(res, 403, "Nomes a documents"); return; }
-                    string full = Ruta(c, p);
-                    string ext = full == null ? "" : Path.GetExtension(full).ToLowerInvariant();
-                    if (full == null || (ext != ".html" && ext != ".htm" && ext != ".txt" && ext != ".doc")) { Error(res, 400, "Nom no valid"); return; }
-                    Directory.CreateDirectory(Path.GetDirectoryName(full));
-                    string text;
-                    using (StreamReader sr = new StreamReader(ctx.Request.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
-                    File.WriteAllText(full, text, new UTF8Encoding(ext == ".doc"));
-                    Dictionary<string, object> d = new Dictionary<string, object>();
-                    d["ok"] = true; d["t"] = Ms(File.GetLastWriteTimeUtc(full));
-                    Json(res, d);
-                    return;
-                }
-            case "esborrar":
-                {
-                    if (!post) { Error(res, 405, "POST"); return; }
-                    if (!string.Equals(c, "documents", StringComparison.OrdinalIgnoreCase)) { Error(res, 403, "Nomes a documents"); return; }
-                    string full = Ruta(c, p);
-                    if (full == null || !File.Exists(full)) { Error(res, 404, "No trobat"); return; }
-                    try
-                    {
-                        Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(full,
-                            Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                            Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                    }
-                    catch { File.Delete(full); }
-                    Dictionary<string, object> d = new Dictionary<string, object>();
-                    d["ok"] = true;
-                    Json(res, d);
-                    return;
-                }
             case "dades":
                 {
                     string n = Q(q, "n");
@@ -465,6 +433,7 @@ public static class CasaServidor
                             string fotosAbans, fotosAra;
                             Arrels.TryGetValue("fotos", out fotosAbans);
                             noves.TryGetValue("fotos", out fotosAra);
+                            noves.Remove("documents");
                             Arrels = noves;
                             if (fotosAbans != fotosAra)
                             {

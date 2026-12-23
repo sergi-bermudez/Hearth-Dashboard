@@ -872,7 +872,6 @@ var APPS = [
   { id: 'alarmes', nom: 'Alarmes', ic: 'M22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM7.88 3.39L6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM12.5 8H11v6l4.75 2.85.75-1.23-4-2.37V8zM12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9a9 9 0 000-18zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z', c1: '#ffab3d', c2: '#e05d12' },
   { id: 'fotos', nom: 'Fotos', ic: IC.fotos, c1: '#3fd18b', c2: '#14905a' },
   { id: 'missatges', nom: 'Missatges', ic: IC.missatges, c1: '#3ad07a', c2: '#0f8a55' },
-  { id: 'docs', nom: 'Documents', ic: IC.docs, c1: '#43b4ff', c2: '#1a6fc4' },
   { id: 'webs', nom: 'Webs', ic: IC.web, c1: '#22c4c4', c2: '#0d7f8a' },
   { id: 'config', nom: 'Configuració', ic: IC.config, c1: '#8b95a5', c2: '#4d5563' }
 ];
@@ -883,7 +882,6 @@ var GRUPS = [
   { id: 'casa', nom: 'Casa', ic: 'M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z', c1: '#ffc24d', c2: '#e07b12', apps: ['casa', 'compra', 'alarmes'] },
   { id: 'fotos', nom: 'Fotos', ic: IC.fotos, c1: '#3fd18b', c2: '#14905a', apps: ['fotos'] },
   { id: 'missatges', nom: 'Missatges', ic: IC.missatges, c1: '#3ad07a', c2: '#0f8a55', apps: ['missatges'] },
-  { id: 'docs', nom: 'Documents', ic: IC.docs, c1: '#43b4ff', c2: '#1a6fc4', apps: ['docs'] },
   { id: 'webs', nom: 'Webs', ic: IC.web, c1: '#22c4c4', c2: '#0d7f8a', apps: ['webs'] }
 ];
 function appDef(id) { for (var i = 0; i < APPS.length; i++) if (APPS[i].id == id) return APPS[i]; return null; }
@@ -2592,7 +2590,7 @@ document.addEventListener('mousedown', toc, true);
 setInterval(function () {
   var m = A.ajustos.marcMin;
   if (!m || marcObert() || (TV.canal && TV.mode == 'gran') || nitHora()) return;
-  if (A.vista == 'docs' || A.vista == 'pelis' || A.vista == 'config' || A.vista == 'youtube') return;
+  if (A.vista == 'pelis' || A.vista == 'config' || A.vista == 'youtube') return;
   if (Date.now() - darrerToc > m * 60000) obreMarc();
 }, 20000);
 
@@ -2807,7 +2805,7 @@ function getJsonPost(u, ok) { post(u, '', function (t) { var d = null; try { d =
 function obreAvis() { if (AVIS.sec && !INF.actiu) obre('config', AVIS.sec); else obreConfig(); }
 setTimeout(comprovaAvisos, 15000);
 setInterval(comprovaAvisos, 30 * 60 * 1000);
-var TELE_AMAGA = { compra: 1, docs: 1, missatges: 1, webs: 1, podcasts: 0 };
+var TELE_AMAGA = { compra: 1, missatges: 1, webs: 1, podcasts: 0 };
 function permesa(id) {
   /* les apps que has tret d'aquest aparell (Configuració › Aquest aparell) */
   if (id != 'dash' && id != 'config' && amagadaAqui(id)) return false;

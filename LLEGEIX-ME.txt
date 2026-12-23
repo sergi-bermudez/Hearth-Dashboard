@@ -12,7 +12,6 @@ Què és
   Mirar ....... Pel·lícules (com el Plex), TV del món (iptv-org) i YouTube.
   Fotos ....... les fotos del PC i les de Google Fotos (sincronització nocturna).
   Missatges ... WhatsApp (llegir i respondre) amb avisos al dashboard.
-  Documents ... processador de textos com el WordPad, amb imatges de l'iPad.
   Webs ........ webs del PC (per exemple Google Home) vistes i tocades a l'iPad.
   Mode infantil amb PIN, i idiomes: català, castellà, anglès, portuguès, francès.
 

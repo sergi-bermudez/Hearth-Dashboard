@@ -169,7 +169,7 @@ body{background:#000}
   <div id="tot" style="display:none">
   <div class="sec" id="s-carpetes">
     <h2>Carpetes del PC</h2>
-    <div class="desc">On són les pel·lícules, la música, les fotos i els documents. Pots escriure la ruta o triar-la amb «Explorar».</div>
+    <div class="desc">On són les pel·lícules, la música i les fotos. Pots escriure la ruta o triar-la amb «Explorar».</div>
     <div id="carpetes"></div>
     <div class="peu"><button class="pri" onclick="desaCarpetes()">Desar les carpetes</button></div>
   </div>
@@ -474,7 +474,7 @@ body{background:#000}
 <script src="comu.js"></script>
 <script src="qr.js"></script>
 <script>
-var NOMS = { pelis: 'Pel·lícules', musica: 'Música', fotos: 'Fotos', documents: 'Documents' };
+var NOMS = { pelis: 'Pel·lícules', musica: 'Música', fotos: 'Fotos' };
 var C = { config: null, aj: null, canals: [], ex: { c: null, ruta: '' }, ciutat: null };
 
 function carrega() {
@@ -731,8 +731,8 @@ function afegeixGoogleHome() {
 
 
 /* Mode infantil */
-var INFC = { d: { actiu: false, pin: '', apps: ['docs', 'radio', 'musica'] } };
-var APPS_INF = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['casa', 'Casa'], ['compra', 'Compra'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['docs', 'Documents'], ['webs', 'Webs']];
+var INFC = { d: { actiu: false, pin: '', apps: ['radio', 'musica'] } };
+var APPS_INF = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['casa', 'Casa'], ['compra', 'Compra'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['webs', 'Webs']];
 function infCarrega() {
   dadesInf(function (d) {
     if (d) INFC.d = d;
@@ -1367,7 +1367,7 @@ function omplInici() {
   pintaPassis();
 }
 /* apps visibles en aquest aparell (es desa en aquest navegador: cada aparell, les seves) */
-var DP_APPS = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['casa', 'Casa'], ['compra', 'Compra'], ['alarmes', 'Alarmes'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['docs', 'Documents'], ['webs', 'Webs']];
+var DP_APPS = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['casa', 'Casa'], ['compra', 'Compra'], ['alarmes', 'Alarmes'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['webs', 'Webs']];
 function dpAmaga() { try { return JSON.parse(localStorage.getItem('casa.amaga') || '[]') || []; } catch (e) { return []; } }
 function dpApps() {
   var b = $('dp-apps'); if (!b) return; var am = dpAmaga(), h = '';
