@@ -1374,6 +1374,13 @@ function despertSilenci(v) {
   if (/(iPad|iPhone|iPod)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) { v.muted = true; return; }
   v.muted = false; try { v.volume = 0; } catch (e) { }
 }
+function despertNavega() { DESPERT.nav = Date.now(); window.location.href = location.href.split('#')[0]; setTimeout(function () { window.stop(); }, 0); }
+/* A l'iOS 9 o anterior el vídeo no manté la pantalla encesa. Mentre sona alguna cosa per Web Audio es fa la mateixa
+   navegació que s'atura, però entre dos trossos de so (window.stop() talla les descàrregues en marxa) i mai mentre
+   s'espera la resposta del servidor, que pot portar una ordre d'un altre aparell */
+function despertToca() {
+  return IOS_VELL && !document.hidden && !TV.canal && Date.now() - (DESPERT.nav || 0) > 25000 && !(PANT.hola && Date.now() - PANT.hola < 3000);
+}
 function despertEngega() {
   if (navigator.wakeLock && navigator.wakeLock.request) {
     var dem = function () { if (DESPERT.on && !document.hidden) navigator.wakeLock.request('screen').then(function (w) { DESPERT.wl = w; }, function () { }); };
@@ -1382,7 +1389,7 @@ function despertEngega() {
   }
   if (IOS_VELL) {
     /* iOS 9 o anterior: una navegació que s'atura de seguida fa que l'iPad no s'adormi */
-    DESPERT.t = setInterval(function () { if (!document.hidden && !R.cua.length && !TV.canal) { window.location.href = location.href.split('#')[0]; setTimeout(function () { window.stop(); }, 0); } }, 20000);
+    DESPERT.t = setInterval(function () { if (!document.hidden && !TV.canal && (!R.cua.length || PCM.pausat)) despertNavega(); }, 20000);
     return;
   }
   /* la resta: un vídeo mut i minúscul en bucle (cal un toc per començar) */
@@ -1395,12 +1402,11 @@ function despertEngega() {
   prova(); DESPERT.toc = prova; document.addEventListener('touchend', prova); document.addEventListener('click', prova);
 }
 /* Mentre sona la ràdio o la música, la pantalla no s'apaga (amb la tele ja ho fa el vídeo).
-   Amb wake lock si n'hi ha; si no (iPad 3), un vídeo mut i invisible en bucle. A l'iOS vell només quan el so
-   va per Web Audio (PCM): un segon reproductor de vídeo podria aturar el d'àudio. */
+   Amb wake lock si n'hi ha; si no, un vídeo mut i invisible en bucle. A l'iOS 9 o anterior, sense vídeo: despertToca(). */
 function despertSo() {
   if (!window.DESPERT || !window.PCM) return;
   var sona = !DESPERT.on && R.cua.length > 0 && !TV.canal && (PCM.actiu ? !PCM.pausat : !au.paused);
-  if (sona && !navigator.wakeLock && IOS_VELL && !PCM.actiu) sona = false;
+  if (sona && !navigator.wakeLock && IOS_VELL) sona = false;   /* ho fa despertToca(), sense vídeo */
   if (sona == !!DESPERT.so) return;
   DESPERT.so = sona;
   if (sona) {
@@ -3171,9 +3177,11 @@ function pantHola() {
   var art = TV.canal ? TV.canal.logo || '' : it ? it.art || '' : '';
   if (art.length > 300 || /^data:/.test(art)) art = '';
   var nit = $('nit'), apagada = nit && nit.style.display == 'block' && nit.className == 'negre';
+  PANT.hola = t0;
   getJson(api('pantalles/hola', { d: DISP.id, v: 2, sona: sona || '', pausa: pausa ? 1 : '',
     tit: TV.canal ? TV.canal.nom : it ? it.t || '' : '', sub: TV.canal ? T('Televisió') : it ? it.s || '' : '', art: art, k: TV.canal ? 'tv' : it ? it.k || '' : '',
     vol: Math.round(VOL.v == null ? 100 : VOL.v), volc: volControlable() ? 1 : '', apagada: apagada ? 1 : '', nom: modeTele() ? T('Tele') + (DISP.nom && DISP.nom != 'PC' ? ' (' + DISP.nom + ')' : '') : DISP.nom || nomDispositiuDefecte(), tele: modeTele() ? 1 : '', amagat: document.hidden ? 1 : '', _: t0 }), function (r) {
+    PANT.hola = 0;
     var l = r && r.o ? r.o : r;
     /* diferència entre el rellotge del servidor i el d'aquest aparell (per començar alhora) */
     if (r && r.t) { var ara = Date.now(); PANT.dif = r.t - (t0 + ara) / 2; }
@@ -3184,7 +3192,7 @@ function pantHola() {
       else if (r.ver != PANT.ver && !TV.canal && !(R.cua.length && !sonaPausat()) && Date.now() - darrerToc > 60000) location.reload();
     }
     if (l && l.length) { var ul = null; for (var oi = 0; oi < l.length; oi++) { if (l[oi] && l[oi].tipus == 'ctl') rebOrdre(l[oi]); else ul = l[oi]; } if (ul) rebOrdre(ul); }
-  }, function () { connexio(false); });
+  }, function () { PANT.hola = 0; connexio(false); });
 }
 function horaServidor() { return Date.now() + (PANT.dif || 0); }
 /* també amb la pàgina amagada (pestanya de fons, finestra tapada), perquè continuï sortint a la llista de pantalles */
@@ -3196,6 +3204,16 @@ function ordreActual() {
   if (R.cua.length) return { tipus: 'cua', cua: R.cua, pos: R.pos, t: R.cua[R.pos].t, de: DISP.nom || nomDispositiuDefecte() };
   return null;
 }
+/* El que sonava aquí s'ha enviat: aquest aparell calla. L'Spotify sona en un sol lloc (el PC): no es pausa,
+   perquè l'aparell que el rep es quedaria en silenci; i si estava en pausa, s'engega */
+function deixaEnviat() {
+  if (TV.canal) { tvAtura(); return; }
+  if (!R.cua.length) return;
+  if (R.cua[R.pos].k == 'spotify' && SP.estat && !SP.estat.sona) post(api('spotify/ordre', { o: 'play' }), '', function () { }, function () { });
+  repAtura(true);
+}
+/* ningú no ha rebut l'Spotify que s'ha enviat: el PC el pausa si no l'escolta cap altre aparell */
+function spNingu(o) { if (o && o.tipus == 'cua' && o.cua && o.cua[o.pos || 0] && o.cua[o.pos || 0].k == 'spotify') post(api('spotify/ningu'), '', function () { }, function () { }); }
 function pantEnvia(i) { var p = PANT.l[i]; if (!p) return; if (!ordreActual()) barObre('p', p); else pantEnviaA([p], false); }
 /* Envia a una o més pantalles; si són diverses (o també aquí), totes comencen alhora */
 function pantEnviaA(dest, tambeAqui, t0) {
@@ -3209,13 +3227,14 @@ function pantEnviaA(dest, tambeAqui, t0) {
   })(dest[i]);
   castTanca();
   function fet() {
+    if (!ok && !tambeAqui) spNingu(o);
     avis(ok == dest.length ? (dest.length == 1 ? Tf('Enviat a {1}', dest[0].nom) : Tf('Enviat a {1} pantalles', ok)) : Tf('Enviat a {1} de {2} pantalles', ok, dest.length), 4000);
   }
   if (tambeAqui) {
     /* aquí també, a la mateixa hora que les altres */
     var o2 = o;
     setTimeout(function () { PANT.ordre = o2; fesOrdre(true); }, Math.max(0, o.t0 + retardAqui() - horaServidor()));
-  } else { if (TV.canal) tvAtura(); else if (R.cua.length) repAtura(); }
+  } else deixaEnviat();
 }
 function retardAqui() { return parseInt(A.ajustos.retard, 10) || 0; }
 /* Ordre rebuda d'una altra pantalla. Si ningú respon, s'accepta sola al cap d'uns segons. */
@@ -3243,7 +3262,7 @@ function rebOrdre(o) {
   compte();
   PANT.compte = setInterval(compte, 250);
 }
-function pantRebutja() { clearInterval(PANT.compte); PANT.ordre = null; castTanca(); }
+function pantRebutja() { clearInterval(PANT.compte); if (PANT.ordre && !PANT.ordre.t0) spNingu(PANT.ordre); PANT.ordre = null; castTanca(); }
 function pantAccepta() { clearInterval(PANT.compte); castTanca(); fesOrdre(); }
 /* El que arriba d'un altre aparell porta les adreces triades per a aquell aparell (p. ex. la ràdio en HLS per a l'iPad,
    o preparada per al reproductor a trossos). Aquí es tornen a triar per a aquest aparell, com si s'hagués posat aquí. */
@@ -3369,7 +3388,7 @@ function castDiversesEnvia() {
   /* els Chromecast es posen en marxa a l'hora comuna (tarden uns 2 s a començar, per això se'ls avisa abans) */
   var t0 = horaServidor() + 7000;
   if (d.length) pantEnviaA(d, tambeAqui, t0);
-  else if (!tambeAqui) { if (TV.canal) tvAtura(); else if (R.cua.length) repAtura(); }
+  else if (!tambeAqui) deixaEnviat();
   castTanca();
   for (var k = 0; k < cc.length; k++) (function (dv) {
     setTimeout(function () {
@@ -3416,15 +3435,19 @@ function castEnvia(i) {
   if (!d) return;
   if (!m || !m.u) { barObre('c', d); return; }
   avis(Tf('Enviant a {1}…', d.nom), 20000);
+  /* el PC només pot captar el so de l'Spotify d'una manera alhora: aquí es deixa d'escoltar abans que l'altre aparell el demani */
+  var spPcm = m.k == 'spotify' && PCM.actiu ? PCM.params : null, spGen;
+  if (spPcm) pcmAtura(true);
+  spGen = PCM.gen;
   getJson(api('cast/envia', { ll: LANG, id: d.id, u: m.u, k: m.k, t: m.t, img: m.img }), function () {
     CAST.dev = d.id; CAST.nom = d.nom; CAST.titol = m.t; CAST.pausa = false;
     CTL.k = 'c'; CTL.id = d.id; CTL.d = d; CTL.estat = 'PLAYING'; ctlVigila();
     avis(Tf('Sonant a {1}', d.nom));
     castTanca();
     /* A l'iPad s'atura (ara sona a la tele o a l'altaveu) */
-    if (TV.canal) tvAtura(); else if (R.cua.length) repAtura();
+    deixaEnviat();
     castBarra();
-  }, function (st, txt) { var e = ''; try { e = JSON.parse(txt).error; } catch (x) { } avis(T('No s\'ha pogut enviar:') + ' ' + (e || st), 8000); });
+  }, function (st, txt) { if (spPcm && PCM.gen == spGen) pcmInicia(spPcm); var e = ''; try { e = JSON.parse(txt).error; } catch (x) { } avis(T('No s\'ha pogut enviar:') + ' ' + (e || st), 8000); });
 }
 /* ---------- Escolta-ho aquí: el que sona en un altre aparell passa (o també sona) aquí ---------- */
 function escoltaTria(i) {
@@ -3449,7 +3472,7 @@ function escoltaAqui(k, x, mode) {
     var it = e.k == 'radio' ? radioItem({ u: e.u, t: (e.t || '').split(' · ')[0], s: (e.t || '').split(' · ')[1] || '', img: e.img }) : { k: e.k || 'musica', u: e.u, t: e.t || '', s: '', art: e.img || '' };
     if (e.k == 'tv' || e.k == 'video' || e.k == 'yt') { avis(T('La tele i els vídeos no es poden portar d\'un Chromecast.'), 5000); return; }
     PANT.ordre = { tipus: 'cua', cua: [it], pos: 0 }; fesOrdre();
-    if (mode == 'porta') { getJson(api('cast/ordre', { id: x.id, o: 'atura' }), function () { }, function () { }); if (CAST.dev == x.id) CAST.dev = null; if (CTL.k == 'c' && CTL.id == x.id) CTL.k = ''; castBarra(); }
+    if (mode == 'porta') { getJson(api('cast/ordre', { id: x.id, o: 'atura', porta: 1 }), function () { }, function () { }); if (CAST.dev == x.id) CAST.dev = null; if (CTL.k == 'c' && CTL.id == x.id) CTL.k = ''; castBarra(); }
     avis(Tf('Des de {1}', x.nom), 3000);
   }, function () { avis(T('L\'aparell no respon')); });
 }
@@ -3737,6 +3760,7 @@ function pcmSegueix(g) {
   /* Directe (Spotify, ràdio): poc marge per anar a prop del PC; fitxers: més marge */
   var marge = esPcmFitxer() ? 3 : PCM.params.font == 'spotify' ? 1.2 : 2;
   if (davant > marge) { setTimeout(function () { pcmSegueix(g); }, 250); return; }
+  if (davant > 0.5 && despertToca()) { despertNavega(); setTimeout(function () { pcmSegueix(g); }, 60); return; }
   var x = new XMLHttpRequest();
   x.open('GET', mitja(api('pcm/tros', { id: PCM.id, n: PCM.n })), true);
   x.responseType = 'arraybuffer';
@@ -3762,7 +3786,7 @@ function pcmSegueix(g) {
       pcmSegueix(g);
     }, function () { setTimeout(function () { pcmSegueix(g); }, 300); });
   };
-  x.onerror = x.ontimeout = function () { if (g != PCM.gen) return; PCM.errors++; setTimeout(function () { pcmSegueix(g); }, PCM.errors > 5 ? 3000 : 800); };
+  x.onerror = x.ontimeout = x.onabort = function () { if (g != PCM.gen) return; PCM.errors++; setTimeout(function () { pcmSegueix(g); }, PCM.errors > 5 ? 3000 : 800); };
   x.send();
 }
 function pcmAtura(silenci) {

@@ -185,6 +185,30 @@ public static class Spotify
         Console.WriteLine("  Spotify: sortida de so " + r);
     }
     public static string UltimaSortida = "";
+
+    // Pausa l'Spotify si, al cap d'un moment, cap aparell no l'escolta (si sona als altaveus del PC, no es toca)
+    static int mirantNingu;
+    public static void PausaSiNingu()
+    {
+        if (Interlocked.Exchange(ref mirantNingu, 1) == 1) return;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    Thread.Sleep(4000);
+                    if (SoPC.Oients > 0 || Pcm.SpotifyEscoltat()) continue;
+                    if (sessio == null || !sessio.Viu) return;
+                    if (Crida("estat()", 8000).Contains("\"alPC\":true")) return;
+                    Crida("ordre('pausa')", 8000);
+                    return;
+                }
+            }
+            catch (Exception e) { Console.WriteLine("  Spotify: " + e.Message); }
+            finally { mirantNingu = 0; }
+        });
+    }
     static DateTime reparat = DateTime.MinValue;
 
     // ---------- Finestra ----------
@@ -228,6 +252,7 @@ public static class Spotify
                 case "ordre":
                     CasaServidor.Text(res, Crida("ordre(" + Js(CasaServidor.Q(q, "o")) + ")", 8000), "application/json; charset=utf-8");
                     return;
+                case "ningu": PausaSiNingu(); CasaServidor.Text(res, "{\"ok\":true}", "application/json"); return;
                 case "volum":
                     {
                         int v; if (!int.TryParse(CasaServidor.Q(q, "v"), out v)) v = 100;
@@ -461,6 +486,8 @@ public static class SoPC
     {
         HttpListenerResponse res = ctx.Response;
         BlockingCollection<byte[]> q = new BlockingCollection<byte[]>(2000);
+        bool cal; lock (lk) cal = ff == null || ff.HasExited;
+        if (cal && Pcm.AlliberaSpotify()) Thread.Sleep(800);   // el dispositiu de so nomes el pot fer servir un ffmpeg
         lock (lk)
         {
             if (aturada != null) { aturada.Dispose(); aturada = null; }

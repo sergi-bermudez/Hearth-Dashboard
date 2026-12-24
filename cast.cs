@@ -769,14 +769,14 @@ public static class Cast
             case "ogg": case "opus": return "audio/ogg";
             case "wav": return "audio/wav";
         }
-        return k == "musica" || k == "podcast" ? "audio/mpeg" : "video/mp4";
+        return k == "musica" || k == "podcast" || k == "spotify" ? "audio/mpeg" : "video/mp4";
     }
 
     // Envia un contingut a un aparell (tamb\u00e9 per a les alarmes del servidor)
     static void Carrega(Disp d, string u, string k, string titol, string img, int port)
     {
         string b = Base(d, port);
-        bool directe = k == "radio" || k == "tv";
+        bool directe = k == "radio" || k == "tv" || k == "spotify";
         if (d.Tipus == "dlna" && (u.StartsWith("http://") || u.StartsWith("https://")) && !u.ToLowerInvariant().Contains(".m3u8")) u = "/api/x?directe=1&u=" + Uri.EscapeDataString(u);
         if (u.StartsWith("http") && u.ToLowerInvariant().Contains(".m3u8")) u = "/api/hls?u=" + Uri.EscapeDataString(u);
         if (u.StartsWith("/")) u = b + u;
@@ -798,12 +798,25 @@ public static class Cast
         return true;
     }
 
+    // L'aparell ja no rep l'Spotify: si ningu mes l'escolta, es pausa al PC (si no, continuaria sonant per a ningu)
+    static void DeixaSpotify(string id)
+    {
+        lock (lk)
+        {
+            string[] e;
+            if (!enviat.TryGetValue(id, out e) || e[1] != "spotify") return;
+            enviat.Remove(id);
+        }
+        Spotify.PausaSiNingu();
+    }
+
     public static void AturaA(string id)
     {
         Disp d;
         lock (lk) disps.TryGetValue(id, out d);
         if (d == null) return;
         try { if (d.Tipus == "cast") CastOrdre(d, "atura", 0); else DlnaOrdre(d, "atura", 0); } catch { }
+        DeixaSpotify(id);
     }
 
     public static void Api(string nom, Dictionary<string, string> q, HttpListenerContext ctx, int port)
@@ -833,7 +846,7 @@ public static class Cast
                 List<Disp> actius = new List<Disp>();
                 lock (lk) foreach (KeyValuePair<string, Sessio> kv in sessions) { Disp x; if (kv.Value != null && kv.Value.Viu && disps.TryGetValue(kv.Key, out x)) actius.Add(x); }
                 int n = 0;
-                foreach (Disp x in actius) { try { CastOrdre(x, "atura", 0); n++; } catch { } }
+                foreach (Disp x in actius) { try { CastOrdre(x, "atura", 0); n++; } catch { } DeixaSpotify(x.Id); }
                 CasaServidor.Json(res, CasaServidor.Dic("ok", true, "aturats", n));
                 return;
             }
@@ -846,6 +859,7 @@ public static class Cast
                 if (Regex.IsMatch(ll, "^[a-z]{2}$")) darreraLl = ll;
                 if (u == "") { CasaServidor.Error(res, 400, "Res a enviar"); return; }
                 Carrega(d, u, k, titol, img, port);
+                if (k != "spotify") DeixaSpotify(d.Id);
                 lock (lk) enviat[d.Id] = new string[] { u, k, titol, img };
                 Dictionary<string, object> o = new Dictionary<string, object>();
                 o["ok"] = true; o["nom"] = d.Nom;
@@ -857,6 +871,7 @@ public static class Cast
                 string o = CasaServidor.Q(q, "o");
                 double v = 0; double.TryParse(CasaServidor.Q(q, "v"), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out v);
                 if (d.Tipus == "cast") CastOrdre(d, o, v); else DlnaOrdre(d, o, v);
+                if (o == "atura") { if (CasaServidor.Q(q, "porta") == "1") { lock (lk) enviat.Remove(d.Id); } else DeixaSpotify(d.Id); }
                 CasaServidor.Text(res, "{\"ok\":true}", "application/json; charset=utf-8");
                 return;
             }

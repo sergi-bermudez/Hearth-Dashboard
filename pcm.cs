@@ -24,6 +24,7 @@ public static class Pcm
         public readonly object Lk = new object();
         public bool Viu = true;
         public bool Spotify;
+        public DateTime Escoltat = DateTime.MinValue;   // darrer tros demanat (Vist tambe compta la preparacio)
         public bool Fitxer;           // fitxer o podcast: s'acaba (no es directe)
         public double Durada;
         public int Nivell;            // pic del darrer tros (0-100), per saber si arriba silenci
@@ -97,8 +98,29 @@ public static class Pcm
     // Prepara la captura de l'Spotify abans que l'iPad la demani (mentre l'app de Spotify esta oberta)
     public static void EscalfaSpotify()
     {
+        if (SoPC.Oients > 0) return;   // un Chromecast o un altre aparell ja l'escolta en MP3: no capturis dues vegades el mateix dispositiu
         try { Font f = Obre("spotify", "", 0); f.Vist = DateTime.Now; }
         catch (Exception e) { Console.WriteLine("  So (spotify): " + e.Message); }
+    }
+
+    public static bool SpotifyEscoltat()
+    {
+        lock (lk) foreach (Font f in fonts.Values) if (f.Spotify && f.Viu && (DateTime.Now - f.Escoltat).TotalSeconds < 5) return true;
+        return false;
+    }
+
+    // Tanca la captura a trossos si nomes estava preparada i ningu l'escolta (per a la captura en MP3)
+    public static bool AlliberaSpotify()
+    {
+        if (SpotifyEscoltat()) return false;
+        List<Font> fora = new List<Font>();
+        lock (lk)
+        {
+            foreach (Font f in fonts.Values) if (f.Spotify) fora.Add(f);
+            foreach (Font f in fora) fonts.Remove(f.Id);
+        }
+        foreach (Font f in fora) { f.Viu = false; try { if (!f.P.HasExited) f.P.Kill(); } catch { } }
+        return fora.Count > 0;
     }
 
     public static bool SpotifyViu()
@@ -223,7 +245,7 @@ public static class Pcm
                 Font f;
                 lock (lk) fonts.TryGetValue(CasaServidor.Q(q, "id"), out f);
                 if (f == null) { CasaServidor.Error(res, 410, "Ja no sona"); return; }
-                f.Vist = DateTime.Now;
+                f.Vist = f.Escoltat = DateTime.Now;
                 long n; long.TryParse(CasaServidor.Q(q, "n"), out n);
                 byte[] b = null;
                 lock (f.Lk)
