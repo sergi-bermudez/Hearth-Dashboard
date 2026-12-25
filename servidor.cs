@@ -259,6 +259,7 @@ public static class CasaServidor
                     Json(res, Dic("lloc", lloc ?? "", "pendent", lloc == null));
                     return;
                 }
+            case "gfcerca": case "gfcerca/album": GFotos.ApiCerca(nom, q, ctx); return;
             case "foto-gira":
                 {
                     if (!post) { Error(res, 405, "POST"); return; }
@@ -1179,7 +1180,7 @@ public static class CasaServidor
     {
         string arrel;
         // Google Fotos sota demanda: la foto es baixa ara (i es guarda) quan algu la vol veure
-        if (c == "fotos" && rel != null && rel.Replace('\\', '/').TrimStart('/').StartsWith(GFotos.PrefixNuvol + "/")) return GFotos.Local(rel.Replace('\\', '/').TrimStart('/'));
+        if (c == "fotos" && rel != null && GFotos.EsRemota(rel.Replace('\\', '/').TrimStart('/'))) return GFotos.Local(rel.Replace('\\', '/').TrimStart('/'));
         if (c == null || !Arrels.TryGetValue(c, out arrel)) return null;
         return Segur(arrel, rel);
     }

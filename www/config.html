@@ -223,7 +223,9 @@ body{background:#000}
     <div class="desc petit">També des de la pantalla d'inici de qualsevol aparell, amb la icona 📺: tries la tele (les que accepten Miracast), el PC hi obre Hearth en mode tele i el comandament de la tele el controla.</div>
     <h2>So i fotos</h2>
     <div class="fila"><label>Retard del so</label><input type="number" id="aj-retard" min="-3000" max="3000" step="50" style="width:110px"> <span class="gris petit" style="margin-left:10px">ms · quan sona alhora a diverses pantalles: positiu si aquesta va avançada</span></div>
-    <div class="fila amunt"><label>Fotos</label><div class="ple"><div class="gris petit" style="margin-bottom:6px">Les carpetes que es veuen en aquest aparell (a l'app Fotos i al fons):</div><div id="aj-fotos" class="gris">Carregant…</div></div></div>
+    <div class="fila amunt"><label>Fotos</label><div class="ple"><div class="gris petit" style="margin-bottom:6px">Les carpetes que es veuen en aquest aparell (a l'app Fotos i al fons):</div><div id="aj-fotos" class="gris">Carregant…</div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="aj-gfcerca"> <span>Cercar a tot el Google Fotos des d'aquest aparell</span></label>
+      <div class="gris petit">Qui faci servir aquest aparell podrà veure qualsevol foto de la teva biblioteca, no només les carpetes de dalt.</div></div></div>
     <div class="peu"><button class="pri" onclick="desaInici()">Desar</button></div>
   </div>
 
@@ -607,9 +609,10 @@ function desaInici() {
   v.estil = v.estil || 'ambient';
   v.lleuger = $('aj-lleuger').value;
   /* sempre d'aquest aparell, encara que no tingui aspecte propi */
-  delete v.retard; delete v.despert; delete v.moll; delete v.fotosAmaga;
+  delete v.retard; delete v.despert; delete v.moll; delete v.fotosAmaga; delete v.gfCerca;
   C.dp.retard = parseInt($('aj-retard').value, 10) || 0;
   C.dp.despert = $('aj-despert').checked;
+  C.dp.gfCerca = $('aj-gfcerca').checked;
   C.dp.moll = $('aj-moll').value;
   if (C.fotosCarp) { var am = [], cf = document.querySelectorAll('.aj-fc'); for (var fi = 0; fi < cf.length; fi++) if (!cf[fi].checked) am.push(cf[fi].value); C.dp.fotosAmaga = am; }
   delete v.tele;
@@ -1350,6 +1353,7 @@ function omplInici() {
   var dp = C.dp || {};
   $('aj-retard').value = dp.retard || 0;
   $('aj-despert').checked = dp.despert === true;
+  $('aj-gfcerca').checked = dp.gfCerca === true;
   $('aj-moll').value = dp.moll || '';
   pintaCarpetesFotos(dp.fotosAmaga || []);
   /* en mode tele, una manera clara de sortir-ne */

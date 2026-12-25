@@ -18,15 +18,26 @@
 #visor .bt{position:absolute;background:rgba(40,40,40,.65);border-radius:30px;width:56px;height:56px;padding:0;z-index:3;line-height:56px;text-align:center}
 #visor .bt .ic{width:28px;height:28px}
 #visor .info{position:absolute;left:0;right:0;bottom:0;padding:18px;text-align:center;background:-webkit-linear-gradient(transparent,rgba(0,0,0,.7));background:linear-gradient(transparent,rgba(0,0,0,.7));font-size:15px;z-index:2}
+#cerca{display:none;margin:4px 0 6px}
+#cerca form{display:-webkit-flex;display:flex;margin:0 0 8px}
+#cerca input{-webkit-flex:1;flex:1;min-width:0;background:rgba(255,255,255,.09);border:0;border-radius:12px;padding:10px 14px;-webkit-appearance:none;margin-right:8px;color:inherit}
+#cc-res{display:none;margin:6px 0 10px}
+#cc-res b{font-size:20px;margin-right:10px}
+#cc-res button{margin:6px 8px 0 0}
 @media (max-width:800px){ .ft{width:calc(25% - 4px);padding-top:calc(25% - 4px)} }
 </style>
 </head>
 <body>
 <div id="pag">
   <div class="capc"><h1>Fotos</h1>
-    <button onclick="if(Casa)Casa.marc()" id="b-marc"></button>
+    <button onclick="if(Casa){if(CE.q&&F.llista.length)cercaPassi();else Casa.marc()}" id="b-marc"></button>
     <button class="pri" onclick="$('input').click()" id="b-puja"></button>
     <input type="file" id="input" accept="image/*,video/*" multiple class="amagat" onchange="puja(this)">
+  </div>
+  <div id="cerca">
+    <form onsubmit="cercaFes($('cc-t').value);return false" action="#"><input type="text" id="cc-t" maxlength="100" placeholder="Cerca a Google Fotos: persones, llocs, coses…" autocapitalize="off" autocorrect="off"><button class="pri" type="submit">Cerca</button></form>
+    <div class="xips" id="cc-x"></div>
+    <div id="cc-res"><b id="cc-q"></b><br><button class="pri" onclick="cercaPassi()" id="cc-p"></button><button onclick="Casa.desaCerca(CE.q,this)" id="cc-d"></button><button onclick="cercaFi()">Totes les fotos</button></div>
   </div>
   <div class="gris petit" id="estat"></div>
   <div id="tl"></div>
@@ -47,17 +58,76 @@ $('b-puja').innerHTML = svg(IC.puja) + ' Pujar';
 $('vb-g').innerHTML = svg('M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11a7.906 7.906 0 00-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.51 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z'); $('vb-x').innerHTML = svg(IC.tanca); $('vb-a').innerHTML = svg(IC.ant); $('vb-s').innerHTML = svg(IC.seg);
 var F = { llista: [], fets: 0, els: [], mesActual: '', grup: null, comptes: {} };
 function carrega(forcar) {
+  if (CE.q) return;
   $('estat').textContent = 'Carregant fotos… (la primera vegada pot trigar si n\'hi ha moltes)';
   function rep(d) {
-    F.llista = d; F.fets = 0; F.els = []; F.mesActual = ''; F.grup = null; F.comptes = {};
-    for (var i = 0; i < d.length; i++) { var dt = new Date(d[i][1]), k = dt.getFullYear() + '-' + dt.getMonth(); F.comptes[k] = (F.comptes[k] || 0) + 1; }
-    $('tl').innerHTML = '';
+    if (CE.q) return;
+    posa(d);
     $('estat').textContent = d.length ? d.length + ' fotos i vídeos' : 'No hi ha fotos. Revisa la carpeta a Configuració, o puja\'n des d\'aquí.';
-    mes();
   }
   if (Casa && !forcar) Casa.fotos(rep);
   else getJson(api('fotos', forcar ? { nou: 1 } : null), function (d) { rep(Casa && Casa.filtreFotos ? Casa.filtreFotos(d) : d); }, errXarxa('carregar les fotos'));
 }
+function posa(d) {
+    F.llista = d; F.fets = 0; F.els = []; F.mesActual = ''; F.grup = null; F.comptes = {};
+    for (var i = 0; i < d.length; i++) { var dt = new Date(d[i][1]), k = dt.getFullYear() + '-' + dt.getMonth(); F.comptes[k] = (F.comptes[k] || 0) + 1; }
+    $('tl').innerHTML = '';
+    mes();
+}
+/* ---------- Cerca en directe a Google Fotos ---------- */
+var CE = { q: '', t: null, n: 0, id: 0 };
+function cercaPot() { return !!(Casa && Casa.ajustos().gfCerca === true); }
+function cercaPinta() {
+  $('cerca').style.display = cercaPot() ? 'block' : 'none';
+  var l = ls('gfCerques') || [], h = '';
+  for (var i = 0; i < l.length; i++) h += '<button onclick="cercaFes(' + js(l[i]) + ')">' + esc(l[i]) + '</button>';
+  $('cc-x').innerHTML = h;
+}
+function cercaFes(q, nou) {
+  q = retalla(q); if (!q) return;
+  $('cc-t').blur(); $('cc-t').value = q;
+  var l = ls('gfCerques') || [], r = [q], id = ++CE.id;
+  for (var i = 0; i < l.length && r.length < 8; i++) if (pla(l[i]) != pla(q)) r.push(l[i]);
+  ls('gfCerques', r); cercaPinta();
+  CE.q = q; CE.n = 0; CE.errors = 0; clearTimeout(CE.t);
+  posa([]);
+  $('cc-res').style.display = 'block'; $('cc-q').textContent = q;
+  $('cc-p').innerHTML = svg(IC.play) + ' ' + esc(T('Passi')); $('cc-d').innerHTML = svg('M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z') + ' ' + esc(T('Baixa com a àlbum')); $('cc-d').disabled = false;
+  $('cc-p').style.display = $('cc-d').style.display = 'none';
+  $('estat').textContent = T('Cercant a Google Fotos… (la primera vegada triga uns segons)');
+  cercaMira(id, true, nou);
+}
+function cercaMira(id, inici, nou) {
+  var p = { q: CE.q, d: DISP.id, _: Date.now() };
+  if (inici) p.inici = 1;
+  if (nou) p.nou = 1;
+  getJson(api('gfcerca', p), function (r) {
+    if (id != CE.id || !CE.q) return;
+    CE.errors = 0;
+    var f = r.fotos || [];
+    if (f.length != CE.n) {
+      /* mentre es mira una foto o s'ha baixat per la llista no es torna a pintar: ja sortiran al final */
+      if (!r.enMarxa || !CE.n || ($('visor').style.display != 'block' && $('pag').scrollTop < 200)) {
+        var obert = $('visor').style.display == 'block' ? F.llista[VI.i] : null, dalt = $('pag').scrollTop;
+        CE.n = f.length; posa(f);
+        while (F.fets < f.length && $('pag').scrollHeight < dalt + $('pag').clientHeight) mes();
+        $('pag').scrollTop = dalt; mandra();
+        if (obert) for (var i = 0; i < f.length; i++) if (f[i][0] == obert[0]) VI.i = i;
+      }
+    }
+    $('cc-p').style.display = f.length ? '' : 'none';
+    $('cc-d').style.display = f.length && !r.enMarxa ? '' : 'none';
+    $('estat').textContent = r.error ? T(r.error) : r.enMarxa ? (f.length ? Tf('{1} fotos · encara en busco més…', f.length) : T('Cercant a Google Fotos… (la primera vegada triga uns segons)')) : f.length ? Tf('{1} fotos', f.length) : T('Google Fotos no ha trobat res amb aquest text.');
+    if (r.enMarxa) CE.t = setTimeout(function () { cercaMira(id); }, 1500);
+  }, function (st, txt) {
+    if (id != CE.id || !CE.q) return;
+    if (st != 403 && st != 400 && ++CE.errors < 4) { CE.t = setTimeout(function () { cercaMira(id, inici, nou); }, 2500); return; }
+    var e = ''; try { e = JSON.parse(txt).error; } catch (x) { }
+    $('estat').textContent = e ? T(e) : T('No s\'ha pogut cercar.');
+  });
+}
+function cercaPassi() { Casa.marc({ q: CE.q, fotos: F.llista }); }
+function cercaFi() { CE.q = ''; CE.id++; clearTimeout(CE.t); $('cc-res').style.display = 'none'; $('cc-t').value = ''; carrega(); }
 function mes() {
   var l = F.llista, fi = Math.min(l.length, F.fets + 240), tl = $('tl');
   for (var i = F.fets; i < fi; i++) {
@@ -103,7 +173,7 @@ $('pag').addEventListener('scroll', function () {
   mandraT = setTimeout(function () { mandraT = null; mandra(); }, 120);
 });
 window.addEventListener('resize', function () { setTimeout(mandra, 100); });
-window.casaMostra = function () { setTimeout(mandra, 50); };
+window.casaMostra = function () { cercaPinta(); if (CE.q && !cercaPot()) cercaFi(); setTimeout(mandra, 50); };
 function puja(inp) {
   var fs = inp.files, n = 0, total = fs.length, errors = 0;
   if (!total) return;
@@ -144,7 +214,7 @@ function viPinta() {
     if (s && !s[2]) { var pre = new Image(); pre.src = miniUrl('fotos', s[0], 1600); }
   }
   var d = new Date(f[1]);
-  $('vi-info').textContent = majuscula(dataLlarga(d)) + ' de ' + d.getFullYear() + ' · ' + d.getHours() + ':' + dos(d.getMinutes()) + '    ' + (VI.i + 1) + ' / ' + F.llista.length;
+  $('vi-info').textContent = !f[1] ? (VI.i + 1) + ' / ' + F.llista.length : majuscula(dataLlarga(d)) + ' de ' + d.getFullYear() + ' · ' + d.getHours() + ':' + dos(d.getMinutes()) + '    ' + (VI.i + 1) + ' / ' + F.llista.length;
 }
 /* gira la foto (a la dreta): es desa al servidor i es veu girada a totes les pantalles; la foto original no es toca */
 function viGira() {
@@ -167,6 +237,7 @@ $('vi-img').addEventListener('touchend', function (e) {
   else if (dy > 90) viTanca();
 }, false);
 window.casaAmaga = function () { if (VI.video) VI.video.pause(); };
+cercaPinta();
 carrega();
 </script>
 </body>

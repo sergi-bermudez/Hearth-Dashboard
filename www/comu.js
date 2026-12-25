@@ -334,7 +334,7 @@ function nomDispositiuDefecte() {
   return 'Navegador';
 }
 /* Ajustos que poden ser propis de cada dispositiu */
-var AJ_DISP = ['estil', 'foscor', 'fonsSeg', 'marcSeg', 'marcMin', 'targeta', 'nom', 'passi', 'nit', 'nitDes', 'nitFins', 'lleuger', 'fonsPassi', 'tele', 'retard', 'despert', 'moll', 'fotosAmaga'];
+var AJ_DISP = ['estil', 'foscor', 'fonsSeg', 'marcSeg', 'marcMin', 'targeta', 'nom', 'passi', 'nit', 'nitDes', 'nitFins', 'lleuger', 'fonsPassi', 'tele', 'retard', 'despert', 'moll', 'fotosAmaga', 'gfCerca'];
 /* Llegeix els ajustos generals i hi aplica els d'aquest dispositiu (si en té) */
 function ajustosDispositiu(ok) {
   dades('ajustos', function (g) {
@@ -345,7 +345,7 @@ function ajustosDispositiu(ok) {
       /* el mode tele és sempre només d'aquest aparell (mai dels ajustos generals) */
       a.tele = !!(p && p.tele === true);
       /* i el que és sempre d'aquest aparell */
-      var nomes = ['retard', 'despert', 'moll', 'fotosAmaga'];
+      var nomes = ['retard', 'despert', 'moll', 'fotosAmaga', 'gfCerca'];
       for (var n = 0; n < nomes.length; n++) { delete a[nomes[n]]; if (p && p[nomes[n]] !== undefined) a[nomes[n]] = p[nomes[n]]; }
       ok(a, g, p);
     });

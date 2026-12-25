@@ -160,6 +160,33 @@ if (!window.__gf) (function () {
       }
       return Array.from(vistos.values()).slice(0, max);
     },
+    /* Un pas de la cerca: les fotos que es veuen ara (la resta de dades, de la xarxa) i baixa una mica */
+    async pasCerca() {
+      const s = window.__gfs || (window.__gfs = { vistos: new Set() });
+      const perId = new Map(this.dadesInicials().concat(this.deXarxa()).map((x) => [x.id, x]));
+      const nous = [];
+      document.querySelectorAll('a[href*="/photo/"]').forEach((a) => {
+        const id = (a.getAttribute('href').match(/photo\/([^?/#]+)/) || [])[1];
+        const label = a.getAttribute('aria-label') || '';
+        if (!id || s.vistos.has(id) || /v[ií]deo/i.test(label)) return;
+        const x = perId.get(id);
+        let url = x ? x.url : '';
+        if (!url) for (const el of [a].concat(Array.from(a.querySelectorAll('*')))) {
+          const m = ((el.style && el.style.backgroundImage) || '').match(/url\(["']?([^"')]+)["']?\)/);
+          const u = el.getAttribute('data-latest-bg') || (m && m[1]) || (el.tagName === 'IMG' ? el.src : '');
+          if (u && /googleusercontent\.com|usercontent\.google\.com/.test(u)) { url = u; break; }
+        }
+        if (!url) return;
+        s.vistos.add(id);
+        nous.push({ id: id, url: url.split('=')[0], data: (x && x.data) || data(label), w: x ? x.w : 0, h: x ? x.h : 0 });
+      });
+      if (s.vistos.size) { const sc = desplacable(); sc.scrollBy(0, Math.round(sc.clientHeight * 0.85)); }
+      await espera(900);
+      return nous;
+    },
+    diagCerca() {
+      return { cami: location.pathname.split('/')[1] || '', enllacos: document.querySelectorAll('a[href*="/photo/"]').length, respostes: capturades.length, xarxa: this.deXarxa().length };
+    },
     async albums() {
       await espera(2500);
       const vistos = new Map(), sc = desplacable();

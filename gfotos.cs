@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-public static class GFotos
+public static partial class GFotos
 {
     static readonly object lk = new object();
     static bool enMarxa;
@@ -177,6 +177,7 @@ public static class GFotos
         rel = rel.Replace('\\', '/');
         Dictionary<string, object> e = null;
         foreach (object o in LlistaNuvol()) { Dictionary<string, object> x = o as Dictionary<string, object>; if (x != null && x["rel"].ToString() == rel) { e = x; break; } }
+        if (e == null) e = DeCerca(rel);
         if (e == null) return null;
         string dir = Path.Combine(CasaServidor.DirDades, "gfotos-cau");
         Directory.CreateDirectory(dir);

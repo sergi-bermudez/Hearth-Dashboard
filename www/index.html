@@ -452,6 +452,11 @@ html.sa #tv.gran .tv-ctl{padding-top:36px}
 #mc-info b{display:block;font-size:20px;font-weight:600}
 #mc-info span{display:block;font-size:17px;opacity:.9;margin-top:2px}
 #marc.revista #mc-info{display:none}
+#mc-cerca{position:absolute;left:24px;top:24px;z-index:4;display:none;background:rgba(0,0,0,.45);border-radius:18px;padding:10px 12px 10px 16px;max-width:44%}
+html.sa #mc-cerca{top:40px}
+html.nav-tele #mc-cerca{left:60px;top:56px}
+#mc-cerca b{display:block;font-size:17px;margin-bottom:8px}
+#marc.revista .rv-t{top:120px}
 #marc .baix{position:absolute;left:0;right:0;bottom:0;height:45%;background:-webkit-linear-gradient(transparent,rgba(0,0,0,.6));background:linear-gradient(transparent,rgba(0,0,0,.6));z-index:2}
 #marc .hora{position:absolute;left:34px;bottom:30px;z-index:3;text-shadow:0 2px 14px rgba(0,0,0,.85)}
 #marc .hora b{display:block;font-size:92px;font-weight:200;line-height:1;letter-spacing:-2px}
@@ -840,6 +845,7 @@ body.estreta .app .nm{display:none}
   <div class="capa" id="mc-a"></div><div class="capa" id="mc-b"></div><div class="baix"></div>
   <div class="hora"><b id="mc-hora"></b><span id="mc-data"></span><span class="seg-ag" id="mc-ag"></span></div>
   <div id="mc-sona" onclick="event.stopPropagation()"></div>
+  <div id="mc-cerca" onclick="event.stopPropagation()"><b class="una" id="mc-ct"></b><button onclick="desaCerca()" id="mc-cb"></button></div>
   <div id="mc-info"><b id="mc-idata"></b><span id="mc-illoc"></span></div>
 </div>
 <div id="cast" onclick="if(event.target==this)castTanca()"><div class="card" id="cast-c"></div></div>
@@ -2448,10 +2454,16 @@ function carregaSuggeriments() {
 
 /* ---------- Passi de fotos a pantalla completa ---------- */
 var MC = { t: null, capa: 0, ordre: [], n: 0 };
-function obreMarc() {
+/* cerca (opcional): { q, fotos } d'una cerca a Google Fotos; si no n'hi ha, les fotos d'aquest aparell */
+function obreMarc(cerca) {
+  cerca = cerca && cerca.fotos ? cerca : null;
   fotosLlista(function () {
-    if (!FO.fotos || !FO.fotos.length) { avis(T('No hi ha fotos per mostrar')); return; }
-    MC.ordre = barreja(FO.fotos.slice());
+    var fotos = cerca ? cerca.fotos : FO.fotos;
+    if (!fotos || !fotos.length) { avis(T('No hi ha fotos per mostrar')); return; }
+    MC.cerca = cerca; MC.fotos = fotos; MC.perData = null;
+    $('mc-cerca').style.display = cerca ? 'block' : 'none';
+    if (cerca) { $('mc-ct').textContent = cerca.q; $('mc-cb').innerHTML = svg('M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z') + ' ' + esc(T('Baixa com a àlbum')); $('mc-cb').disabled = false; }
+    MC.ordre = barreja(fotos.slice());
     MC.n = 0;
     $('marc').style.display = 'block';
     notAlMarc(true);
@@ -2460,6 +2472,24 @@ function obreMarc() {
     marcSona();
     marcSeguent();
   });
+}
+/* Desa la cerca com a àlbum al PC (Fotos/Google Fotos/<cerca>). b: el botó on es veu com va */
+function desaCerca(q, b) {
+  q = q || (MC.cerca && MC.cerca.q); b = b || $('mc-cb');
+  if (!q || b.disabled) return;
+  b.disabled = true;
+  var p = { q: q, nom: q, d: DISP.id }, abans = b.innerHTML;
+  function mostra(t) { if (b === $('mc-cb') && (!MC.cerca || MC.cerca.q != q)) return; b.textContent = t; }
+  function ko(st, txt) { var e = ''; try { e = JSON.parse(txt).error; } catch (x) { } b.disabled = false; b.innerHTML = abans; avis(Tf('No s\'ha pogut desar: {1}', T(e || String(st))), 6000); }
+  function mira(t) {
+    var r; try { r = JSON.parse(t); } catch (x) { ko(-1, ''); return; }
+    if (r.enMarxa) { mostra(Tf('Baixant {1} de {2}…', r.fetes + r.fallades, r.total)); setTimeout(function () { getText(api('gfcerca/album', { d: DISP.id, _: Date.now() }), mira, ko); }, 1500); return; }
+    if (!r.fetes) { ko(0, JSON.stringify({ error: r.error || T('no s\'ha pogut baixar cap foto') })); return; }
+    mostra(Tf('✓ Àlbum desat ({1})', r.fetes));
+    avis(Tf('Àlbum «{1}» desat amb {2} fotos', r.nom, r.fetes) + (r.fallades ? ' · ' + Tf('{1} no s\'han pogut baixar', r.fallades) : ''), 6000);
+    FO.llista = null;
+  }
+  post(api('gfcerca/album', p), '', mira, ko);
 }
 function marcSona() {
   var m = $('mc-sona'), it = R.cua[R.pos], c = TV.canal, h = '';
@@ -2496,7 +2526,7 @@ function estilPassi() { return A.ajustos.passi || 'fos'; }
 function marcFotos() {
   /* Revista: fotos consecutives per data (de la mateixa sortida o viatge) */
   if (estilPassi() == 'revista') {
-    if (!MC.perData) MC.perData = FO.fotos.slice().sort(function (a, b) { return a[1] - b[1]; });
+    if (!MC.perData) MC.perData = MC.fotos.slice().sort(function (a, b) { return a[1] - b[1]; });
     var l = MC.perData, i = Math.floor(Math.random() * Math.max(1, l.length - 2));
     return l.slice(i, i + 3);
   }
@@ -2580,7 +2610,7 @@ function infoFoto(f) {
   demana(false);
 }
 function tancaMarc() {
-  clearTimeout(MC.t);
+  clearTimeout(MC.t); MC.cerca = null;
   $('marc').style.display = 'none';
   notAlMarc(false);
   $('mc-sona').style.display = 'none';
@@ -3051,7 +3081,7 @@ window.Casa = {
   spotify: spEscolta, spNomesPC: function () { return SP.nomesPC; }, spotifyOrdre: spOrdre, spotifyEstat: function () { return SP.estat; },
   tv: tvObre, tvActual: function () { return TV.canal; }, tvAtura: tvAtura,
   video: videoObre, videoActual: function () { return TV.canal && TV.canal.vod ? TV.canal : null; },
-  obre: obre, inici: inici, avis: avis, toc: function () { toc(); desbloqueja(); }, marc: obreMarc,
+  obre: obre, inici: inici, avis: avis, toc: function () { toc(); desbloqueja(); }, marc: obreMarc, desaCerca: desaCerca,
   websCanviades: function (l) { WB.defs = l; pintaDock(); pintaWebDash(); },
   fotos: fotosLlista, fotosRecarrega: fotosRecarrega, filtreFotos: filtreFotos,
   ajustos: function () { return A.ajustos; },
