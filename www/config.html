@@ -70,6 +70,18 @@
 .passos{margin:0 0 14px;padding-left:22px;line-height:1.5;color:#c3c9d2}
 .passos li{margin-bottom:6px}
 .ip{font-size:24px;font-weight:600;color:#7fb0ff;margin:6px 0}
+.sv-d{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;margin-top:12px}
+.sv-qr{-webkit-flex:none;flex:none;width:192px;height:192px;padding:12px;margin-right:24px;border-radius:18px;background:#fff;border:1px solid rgba(255,255,255,.12)}
+.sv-qr svg{display:block;width:168px;height:168px}
+.sv-t{-webkit-flex:1;flex:1;min-width:0}.sv-t>b{font-size:19px}.sv-t p{margin:6px 0 10px;color:#8d95a1;font-size:15px;line-height:1.4}.sv-t .ip{margin:0 0 14px;word-break:break-all}
+.sv-alt{margin-top:14px;font-size:14px;color:#8d95a1;line-height:1.5}.sv-alt span,.sv-am span{color:#7fb0ff;cursor:pointer;font-weight:600;white-space:nowrap}
+.sv-am{margin:-4px 0 14px 178px;font-size:14px;color:#ffab3d}
+.sv-h{margin:26px 0 4px;font-size:17px}
+.sv-f{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.sv-f>i{-webkit-flex:none;flex:none;width:10px;height:10px;border-radius:5px;margin-right:14px}
+.sv-c{-webkit-flex:1;flex:1;min-width:0}.sv-c small{font-size:14px;font-weight:400;color:#8d95a1;margin-left:6px}.sv-c div{color:#8d95a1;font-size:14px;margin-top:2px;word-break:break-all}.sv-c em{display:block;font-style:normal;font-size:14px;color:#ffab3d;margin-top:3px}
+.sv-f button{-webkit-flex:none;flex:none;margin-left:12px}.sv-peu{margin-top:14px;font-size:14px;color:#8d95a1}
+@media (max-width:600px){.sv-d{display:block;text-align:center}.sv-qr{margin:0 auto 16px}.sv-am{margin-left:0}}
 @media (max-width:800px){ #explorador .card{width:auto;left:16px;right:16px;margin-left:0} .fila label{width:110px} }
 .disp{background:rgba(255,255,255,.05);border-radius:12px;padding:10px 14px;margin:6px 0 14px}
 .dp-el{padding:3px 0}
@@ -414,7 +426,6 @@ body{background:#000}
 
   <div class="sec" id="s-sistema">
     <h2>Servidor</h2>
-    <div class="desc">Adreça per obrir a l'iPad, al mòbil o a l'ordinador:</div>
     <div id="ips"></div>
   </div>
 
@@ -521,7 +532,8 @@ function pintaCarpetes() {
   for (var i = 0; i < cs.length; i++) {
     var c = cs[i];
     h += '<div class="fila"><label>' + esc(NOMS[c.c] || c.c) + '</label><span class="ok" title="' + (c.existeix ? 'Existeix' : 'No existeix') + '">' + (c.existeix ? '✅' : '⚠️') + '</span>' +
-      '<input type="text" id="cp-' + esc(c.c) + '" value="' + esc(c.ruta) + '"><button onclick="obreExplorador(\'' + esc(c.c) + '\')">Explorar…</button></div>';
+      '<input type="text" id="cp-' + esc(c.c) + '" value="' + esc(c.ruta) + '"><button onclick="obreExplorador(\'' + esc(c.c) + '\')">Explorar…</button></div>' +
+      (dpAmaga().indexOf(c.c) >= 0 ? '<div class="sv-am">' + T('Amagada en aquest aparell: per això no en surt la pestanya.') + ' <span onclick="svMostra(\'' + esc(c.c) + '\')">' + T('Mostra-la') + '</span></div>' : '');
   }
   $('carpetes').innerHTML = h;
 }
@@ -1095,18 +1107,49 @@ function spDesa() {
   });
 }
 
+/* ---------- Servidor: una sola adreça amb el seu QR, i què hi ha en aquest PC ---------- */
+var SV = { ip: false, n: {}, estat: '' };
+/* xarxes que només existeixen dins del PC (VirtualBox, punt d'accés del Windows, WSL i Hyper-V): des d'un altre aparell no s'hi arriba */
+function svVirtual(ip) { return /^(192\.168\.(56|99|137)\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.\d+\.1$)/.test(ip); }
+function svPinta() {
+  var d = C.config, bones = [], altres = [], i, h, cs = d.carpetes || [], am = dpAmaga();
+  for (i = 0; i < d.ips.length; i++) (svVirtual(d.ips[i]) ? altres : bones).push(d.ips[i]);
+  if (!bones.length) { bones = altres; altres = []; }
+  function u(x) { return 'http://' + x + ':' + d.port + '/'; }
+  var nom = u(d.nomXarxa || 'hearth.local'), ara = SV.ip && bones.length ? u(bones[0]) : nom;
+  h = '<div class="sv-d"><div class="sv-qr">' + QR.svg(ara, 168) + '</div><div class="sv-t"><b>' + T('Obre Hearth en un altre aparell') + '</b><p>' + T('Escaneja el codi amb la càmera, o escriu aquesta adreça al navegador. Ha d\'estar a la mateixa Wi-Fi.') + '</p>' +
+    '<div class="ip" id="sv-u">' + esc(ara) + '</div><button class="pri" onclick="svCopia()">' + T('Copia l\'adreça') + '</button></div></div>';
+  if (bones.length) h += '<div class="sv-alt">' + (SV.ip ? T('Aquesta adreça pot canviar si es reinicia el router.') + ' <span onclick="svIp(false)">' + T('Torna a l\'adreça fixa') + '</span>' : T('No s\'obre? Alguns mòbils i teles no entenen l\'adreça amb nom.') + ' <span onclick="svIp(true)">' + T('Prova l\'adreça amb números') + '</span>') + '</div>';
+  if (SV.ip && bones.length + altres.length > 1) h += '<div class="sv-alt">' + T('Altres adreces del PC:') + ' ' + esc(bones.slice(1).concat(altres).map(u).join('  ·  ')) + '</div>';
+  h += '<h3 class="sv-h">' + T('Què hi ha en aquest PC') + '</h3>';
+  for (i = 0; i < cs.length; i++) {
+    var c = cs[i], fora = am.indexOf(c.c) >= 0, n = SV.n[c.c];
+    h += '<div class="sv-f"><i style="background:' + (!c.existeix ? '#ff453a' : fora ? '#ff9f0a' : '#30d158') + '"></i><div class="sv-c"><b>' + esc(T(NOMS[c.c] || c.c)) + (c.existeix && n >= 0 ? ' <small>' + milers(n) + '</small>' : '') + '</b><div>' + esc(c.ruta || '–') + '</div>' +
+      (!c.existeix ? '<em>' + T('No trobo aquesta carpeta.') + '</em>' : fora ? '<em>' + T('Amagada en aquest aparell: per això no en surt la pestanya.') + '</em>' : c.c == 'pelis' && SV.estat ? '<em>' + esc(SV.estat) + '</em>' : '') + '</div>' +
+      (!c.existeix ? '<button onclick="obreSec(\'carpetes\')">' + T('Tria-la') + '</button>' : fora ? '<button class="pri" onclick="svMostra(\'' + esc(c.c) + '\')">' + T('Mostra-la') + '</button>' : '') + '</div>';
+  }
+  h += '<div class="sv-peu">Hearth ' + esc(d.versio || '') + (SV.temps ? ' · ' + esc(SV.temps) : '') + '</div>';
+  $('ips').innerHTML = h;
+}
+function milers(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, '.'); }
+function svIp(v) { SV.ip = v; svPinta(); }
+function svMostra(id) { dpApp(id, true); dpApps(); svPinta(); pintaCarpetes(); avis(T('Ja torna a sortir en aquest aparell.')); }
+/* només quan s'obre la pantalla: la llista de pel·lícules pot ser llarga */
+function svCompta() {
+  getJson(api('pelis/llista'), function (d) { SV.n.pelis = (d.pelis || []).length; SV.estat = d.estat || ''; if (C.config) svPinta(); }, function () { });
+}
+function svCopia() {
+  var t = $('sv-u').textContent, a = document.createElement('textarea'), ok = false; a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; a.setAttribute('readonly', ''); document.body.appendChild(a);
+  a.select(); try { a.setSelectionRange(0, t.length); } catch (e) { } try { ok = document.execCommand('copy'); } catch (e) { } document.body.removeChild(a); avis(ok ? T('Adreça copiada') : t, 4000);
+}
+
 function pintaSistema() {
-  var d = C.config, h = '';
-  var nom = 'http://' + (d.nomXarxa || 'hearth.local') + ':' + d.port + '/';
-  h += '<div style="float:right;margin:0 0 10px 16px">' + QR.svg(nom, 150) + '</div><div class="ip">' + esc(nom) + '</div><div class="gris petit">' + T('Adreça fixa: funciona encara que canviï la IP del PC.') + '</div>';
-  /* també amb la IP i el port (hi ha mòbils i teles que no troben «.local»): un codi QR per a cada adreça */
-  h += '<div style="clear:both"></div>';
-  for (var i = 0; i < d.ips.length; i++) { var u = 'http://' + d.ips[i] + ':' + d.port + '/';
-    h += '<div style="display:inline-block;vertical-align:top;margin:10px 16px 0 0;text-align:center">' + QR.svg(u, 120) + '<div class="ip" style="font-size:16px;color:#c3c9d2;margin-top:4px">' + esc(u) + '</div></div>'; }
-  $('ips').innerHTML = h + '<div style="clear:both"></div>';
+  var d = C.config;
+  svPinta();
   $('clau-desc').textContent = d.clau ? 'Ara hi ha contrasenya: cal per canviar la configuració des d\'un altre dispositiu (des del mateix PC no cal).' :
     'Ara no hi ha contrasenya: qualsevol dispositiu de casa pot canviar la configuració.';
   getJson(api('admin/estat'), function (e) {
+    SV.n.fotos = e.fotos; SV.temps = Tf('en marxa des de fa {1}', e.minuts < 60 ? e.minuts + ' min' : e.minuts < 2880 ? Math.floor(e.minuts / 60) + ' h' : Math.floor(e.minuts / 1440) + ' ' + T('dies')); svPinta();
     $('estat').textContent = (e.fotos >= 0 ? e.fotos + ' fotos indexades · ' : 'Indexant fotos… · ') + e.miniatures + ' miniatures (' + mida(e.miniaturesMida) + ') · en marxa des de fa ' +
       (e.minuts < 60 ? e.minuts + ' min' : Math.floor(e.minuts / 60) + ' h');
   });
@@ -1229,6 +1272,7 @@ function obreSec(id) {
   if (id == 'temporitzador') setTimeout(function () { $('son-tot').checked = ls('sonTot') !== false; sonPinta(); }, 0);
   if (!$('s-' + id)) id = 'inici';
   if (id == 'compra') btCarrega();
+  if (id == 'sistema') svCompta();
   CFG.sec = id; ls('cfg.sec', id);
   var l = document.querySelectorAll('.sec');
   for (var i = 0; i < l.length; i++) if (l[i].id != 's-acces') l[i].className = 'sec' + (l[i].id == 's-' + id ? ' on' : '');
@@ -1381,6 +1425,7 @@ function dpApps() {
 function dpApp(id, on) {
   var am = dpAmaga(), k = am.indexOf(id); if (on && k >= 0) am.splice(k, 1); if (!on && k < 0) am.push(id);
   try { localStorage.setItem('casa.amaga', JSON.stringify(am)); } catch (e) { }
+  if (C.config) { svPinta(); pintaCarpetes(); }
   /* la pantalla del Hearth ho aplica ara mateix, sense recarregar (no s'atura el que sona) */
   try { var P = window.pintaDock ? window : window.parent; if (P && P.pintaDock) { P.pintaDock(); if (P.pintaRapid) P.pintaRapid(); } } catch (e) { }
 }
