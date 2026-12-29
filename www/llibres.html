@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="comu.css">
+<title>Llibres</title>
+<script src="i18n.js"></script>
+<style>
+/* ---- graella i files: com a Pel·lícules ---- */
+#pag{padding-top:0}
+.cap-p{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:14px 0 10px;flex-wrap:wrap;-webkit-flex-wrap:wrap}
+.cap-p h1{margin:0 18px 0 0;font-size:26px}
+.nav-p{-webkit-flex:1;flex:1;min-width:0;white-space:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.nav-p::-webkit-scrollbar{display:none}
+.nav-p span{display:inline-block;margin-right:6px;padding:8px 14px;border-radius:20px;color:#b4bbc5;cursor:pointer;font-size:15px}
+.nav-p span.on{background:#fff;color:#111;font-weight:600}
+.nav-p span b{display:inline-block;background:#ffab3d;color:#111;border-radius:10px;padding:0 7px;font-size:12px;margin-left:5px}
+.cap-p input.cerca-p{-webkit-flex:none;flex:none;width:190px;max-width:32%;margin:0;border-radius:20px;border:0;background:rgba(255,255,255,.1);color:#fff;padding:9px 14px;font-size:15px}
+.fila{margin-bottom:18px}
+.fila h3{font-size:19px;margin:0 0 8px;font-weight:600}
+.fila h3 small{color:#8d95a1;font-weight:400;font-size:14px;margin-left:8px;cursor:pointer}
+.fila-cap{overflow:hidden;margin:0 -24px}
+.fila-in{white-space:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:4px 24px 34px;margin-bottom:-30px;scrollbar-width:none}
+.fila-in::-webkit-scrollbar{display:none;height:0}
+.fila-in .it{display:inline-block;vertical-align:top;width:150px;margin:0 12px 0 0;white-space:normal}
+.fila-in .it.ample{width:260px}
+.fila-in .it.ample .im{padding-top:56.25%}
+.it .im .rev{position:absolute;left:6px;bottom:8px;background:#ffab3d;color:#111;border-radius:5px;padding:1px 6px;font-size:11px;font-weight:700}
+.it .any{color:#8d95a1;font-size:13px}
+.it:active .im{-webkit-transform:scale(.97);transform:scale(.97)}
+.xips{margin:0 0 14px;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.xips::-webkit-scrollbar{display:none}
+.xips .xip{display:inline-block;margin:0 8px 8px 0;padding:8px 15px;border-radius:18px;background:rgba(255,255,255,.08);cursor:pointer;font-size:15px}
+.xips .xip small{color:#8d95a1;margin-left:4px;font-size:13px}
+.xips .xip.on{background:#fff;color:#111}
+.nota-idx{color:#8d95a1;font-size:14px;margin:0 0 10px}
+.ops{white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:12px;scrollbar-width:none}
+.ops::-webkit-scrollbar{display:none}
+.op{display:inline-block;vertical-align:top;width:118px;margin-right:12px;white-space:normal;cursor:pointer}
+.op .im{padding-top:150%;border-radius:8px;background:#1d2229 center/cover no-repeat;position:relative}
+.op .im .lletra{position:absolute;top:0;left:0;right:0;bottom:0;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;color:#5d6673;padding:8px;text-align:center;font-size:13px}
+.op .nm{font-size:13px;margin-top:5px;line-height:1.25}
+.op .nm small{display:block;color:#8d95a1}
+.op.sug .im{box-shadow:0 0 0 3px #ffab3d}
+.op .sg{position:absolute;left:5px;top:5px;background:#ffab3d;color:#111;border-radius:5px;padding:1px 6px;font-size:11px;font-weight:700}
+#tria{z-index:45;padding:20px 24px 60px}
+.tr-cap{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;margin-bottom:14px}
+.tr-cap input{-webkit-flex:1;flex:1;margin:0 10px;font-size:17px;padding:11px 14px;border-radius:12px;border:0;background:rgba(255,255,255,.1);color:#fff}
+.tr-gra .op{width:150px;margin:0 14px 18px 0}
+.it .im{border-radius:6px}
+.it .au{color:#8d95a1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nota{color:#ffcf5c}
+/* ---- fitxa i tria ---- */
+#fitxa,#tria,#lector{position:absolute;top:0;left:0;right:0;bottom:0;background:#0e1116;z-index:40;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#fitxa{padding:12px 28px 60px}
+#tria{z-index:45;padding:20px 24px 60px}
+.rodo{width:40px;height:40px;padding:0;border-radius:20px;font-size:28px;line-height:36px;text-align:center}
+.fx{display:-webkit-flex;display:flex;-webkit-align-items:flex-start;align-items:flex-start;margin-top:16px}
+#fx-im{width:230px;height:345px;border-radius:8px;background:#1d2229 center/contain no-repeat;-webkit-flex:none;flex:none;margin-right:28px;box-shadow:0 10px 30px rgba(0,0,0,.5);position:relative}
+#fx-im .lletra{position:absolute;top:0;left:0;right:0;bottom:0;padding:110px 14px 0;text-align:center;color:#8d95a1;font-size:20px}
+#fx-t{-webkit-flex:1;flex:1;min-width:0}
+#fx-t h1{font-size:34px;line-height:1.15}
+.fx-au{font-size:20px;margin:6px 0 12px}
+.fx-au span,.fx-d a{color:#7fb0ff;cursor:pointer}
+.fx-d{color:#b4bbc5;line-height:1.7;margin-bottom:16px}
+.fx-d span{margin-right:14px}
+.fx-b button,.fx-b a{display:inline-block;margin:0 8px 10px 0;padding:12px 20px;text-decoration:none;border-radius:12px;background:rgba(255,255,255,.09);color:#eef0f3}
+.fx-b .pri{background:#3d7cf0;color:#fff}
+.fx-r{line-height:1.55;color:#d6dae0;max-width:720px;margin:20px 0}
+.fx-r p{margin:0 0 .8em}
+.fx-p{color:#6f7782;font-size:13px;word-break:break-all;margin-top:14px}
+.fx-avis{background:rgba(255,171,61,.12);border-left:3px solid #ffab3d;padding:8px 12px;border-radius:6px;color:#e6d2b0;font-size:14px;margin:0 0 14px}
+@media (max-width:700px){
+  /* al mòbil el cercador va a sota: les pestanyes necessiten tot l'ample */
+  .cap-p input.cerca-p{width:100%;max-width:100%;margin-top:10px;-webkit-box-flex:0}
+  #fitxa{padding:12px 16px 60px}
+  #fx-im{width:112px;height:168px;margin-right:16px}#fx-im .lletra{padding:50px 8px 0;font-size:14px}
+  #fx-t h1{font-size:23px}.fx-au{font-size:17px}.fx-d{font-size:14px}
+  .fx-b button.pri{width:100%;margin-right:0;padding:14px}
+}
+/* ---- lector: el capítol es parteix en columnes de l'amplada de la pantalla ---- */
+#lector{z-index:50;overflow:hidden}
+#l-top,#l-peu{position:absolute;left:0;right:0;z-index:3;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;font-size:14px}
+#l-top{top:0;height:48px;padding:4px 10px}
+#l-top button{background:none;color:inherit;padding:6px 12px;-webkit-flex:none;flex:none;min-width:44px;font-size:18px}
+#l-top .t{-webkit-flex:1;flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.6}
+#l-peu{bottom:0;height:34px;padding:0 24px;opacity:.6}
+#l-peu .c{-webkit-flex:1;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px}
+#l-vis{position:absolute;top:52px;bottom:38px;overflow:hidden}
+#l-txt{height:100%;font-family:Georgia,"Times New Roman",serif;line-height:1.55;word-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;-webkit-column-fill:auto;column-fill:auto}
+#l-txt p{margin:0 0 .5em;orphans:2;widows:2}
+#l-txt h1,#l-txt h2,#l-txt h3,#l-txt h4{font-size:1.35em;line-height:1.25;margin:.8em 0 .7em;letter-spacing:0;font-weight:700}
+#l-txt h1{font-size:1.6em}
+#l-txt img{max-width:100%;height:auto;display:inline-block;vertical-align:middle}
+#l-txt a{color:inherit}#l-txt a[data-c]{color:#3d7cf0;cursor:pointer}
+#l-txt pre{white-space:pre-wrap;font-size:.8em}
+#l-txt table{max-width:100%;border-collapse:collapse}#l-txt td,#l-txt th{padding:.2em .5em;border:1px solid rgba(128,128,128,.4)}
+#l-txt.imatge{text-align:center}#l-txt.imatge img{max-height:100%}
+#lector.clar{background:#fff;color:#1a1a1a}#lector.sepia{background:#f6ecd8;color:#43321f}#lector.fosc{background:#0b0d10;color:#c9cdd3}
+.l-caixa{position:absolute;z-index:6;top:52px;right:12px;width:320px;max-width:92%;max-height:75%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#262b33;color:#eef0f3;border-radius:14px;padding:14px;display:none;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.l-caixa .f{display:-webkit-flex;display:flex;margin-bottom:10px}.l-caixa .f button{-webkit-flex:1;flex:1;margin:0 4px;padding:12px 6px}
+.l-caixa .on{box-shadow:0 0 0 2px #3d7cf0}
+.l-caixa .x{padding:11px 6px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;font-size:15px}
+.l-caixa .x.on{color:#7fb0ff;box-shadow:none;font-weight:600}
+#l-esp{position:absolute;top:45%;left:0;right:0;text-align:center;opacity:.7;z-index:2;padding:0 30px}
+</style>
+</head>
+<body>
+<div id="pag">
+  <div class="cap-p"><h1>Llibres</h1><div class="nav-p" id="pest"></div><input class="cerca-p" id="cerca" type="search" placeholder="Cerca" oninput="cercaLlibre()"></div>
+  <div class="xips" id="filtre"></div>
+  <div class="nota-idx" id="nota"></div>
+  <div id="vista"></div>
+  <div class="gra" id="gra"></div>
+</div>
+<div id="fitxa"></div>
+<div id="tria">
+  <div class="tr-cap"><button onclick="tancaTria()">‹</button><input id="tr-q" type="search" onkeydown="if(event.keyCode==13)busca()"><button class="pri" onclick="busca()">Busca</button></div>
+  <div class="gris" id="tr-nota" style="margin-bottom:12px"></div>
+  <div class="tr-gra" id="tr-l"></div>
+</div>
+<div id="lector">
+  <div id="l-top"><button onclick="tancaLector()" title="Tornar">‹</button><div class="t" id="l-tit"></div><button onclick="caixa('l-mida')" title="Lletra">Aa</button><button id="l-ind" onclick="caixa('l-toc')" title="Índex">☰</button></div>
+  <div id="l-esp"></div>
+  <div id="l-vis"><div id="l-txt"></div></div>
+  <div id="l-peu"><div class="c" id="l-cap"></div><div id="l-pc"></div></div>
+  <div class="l-caixa" id="l-mida"></div>
+  <div class="l-caixa" id="l-toc"></div>
+</div>
+<script src="comu.js"></script>
+<script>
+dinsCasa('llibres');
+var PEST = [['inici', 'Inici'], ['tots', 'Tots'], ['autors', 'Autors'], ['series', 'Sèries'], ['generes', 'Gèneres'], ['idiomes', 'Idioma'], ['revisa', 'Per revisar']];
+var IDM = { ca: 'Català', es: 'Español', en: 'English', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano', gl: 'Galego', eu: 'Euskara', oc: 'Occitan', nl: 'Nederlands', la: 'Latina' };
+var P = { pest: ls('llibres.pest') || 'inici', l: [], per: {}, filtre: null, q: '', t: null };
+function nomIdioma(c) { return IDM[c] || c || T('Altres'); }
+function num1(n) { return String(Math.round(n * 10) / 10).replace('.', LANG == 'en' ? '.' : ','); }
+function portada(e, m) { return e.pv ? api('llibres/portada', { id: e.id, m: m || 400, v: e.pv }) : ''; }
+function perRevisar() { return P.l.filter(function (e) { return e.dubte; }); }
+function pintaPest() {
+  var h = '', n = perRevisar().length;
+  for (var i = 0; i < PEST.length; i++) {
+    if (PEST[i][0] == 'revisa' && !n && P.pest != 'revisa') continue;
+    h += '<span class="' + (PEST[i][0] == P.pest ? 'on' : '') + '" onclick="triaPest(\'' + PEST[i][0] + '\')">' + esc(T(PEST[i][1])) + (PEST[i][0] == 'revisa' && n ? '<b>' + n + '</b>' : '') + '</span>';
+  }
+  $('pest').innerHTML = h;
+}
+function triaPest(p, f) { P.pest = p; P.filtre = f || null; P.q = ''; $('cerca').value = ''; ls('llibres.pest', p); pintaPest(); $('pag').scrollTop = 0; pinta(); }
+function cercaLlibre() { P.q = pla(retalla($('cerca').value || '')); if (P.q && P.pest != 'tots') { P.pest = 'tots'; pintaPest(); } pinta(); }
+function carregaLlista() {
+  clearTimeout(P.t);
+  getJson(api('llibres/llista', { l: LANG }), function (d) {
+    P.l = d.llibres || []; P.per = {};
+    for (var i = 0; i < P.l.length; i++) P.per[P.l[i].id] = P.l[i];
+    $('nota').textContent = d.estat ? d.estat + '…' : '';
+    pintaPest(); pinta();
+    if (d.estat || d.indexant) P.t = setTimeout(carregaLlista, 12000);
+  }, function (st) {
+    $('gra').innerHTML = '<div class="gris" style="margin:8px">' + (st == 404 ? T('Encara no hi ha cap carpeta de llibres. Tria-la a Configuració › Carpetes del PC.') : T('No s\'ha pogut carregar la biblioteca.')) + '</div>';
+  });
+}
+function targeta(e) {
+  var u = portada(e);
+  return '<div class="it" onclick="fitxa(' + js(e.id) + ')"><div class="im"' + (u ? ' data-bg="' + esc(u) + '"' : '') + '><div class="lletra"><small>' + esc(e.titol) + '</small></div>' +
+    (e.dubte ? '<span class="rev">' + T('Revisa') + '</span>' : '') + (!e.llegible ? '<span class="etiq">' + (e.drm ? 'DRM' : esc(e.ext[0].toUpperCase())) + '</span>' : '') +
+    (e.pos ? '<div class="prog"><div style="width:' + Math.max(2, Math.round(100 * e.pos.pc)) + '%"></div></div>' : '') +
+    '</div><div class="nm">' + esc(e.titol) + '</div><div class="au">' + esc(e.autor) + '</div></div>';
+}
+function graella(l) { var h = ''; for (var i = 0; i < l.length; i++) h += targeta(l[i]); return h; }
+function fila(nom, l, mes) {
+  if (!l.length) return '';
+  return '<div class="fila"><h3>' + esc(nom) + (mes ? ' <small onclick="' + mes + '">' + T('Veure\'ls tots') + ' ›</small>' : '') + '</h3><div class="fila-cap"><div class="fila-in" onscroll="mandrosAviat()">' + graella(l.slice(0, 24)) + '</div></div></div>';
+}
+var MT = null;
+function mandrosAviat() { if (MT) return; MT = setTimeout(function () { MT = null; mandros(); }, 150); }
+function perTitol(a, b) { return natural(a.titol, b.titol); }
+function claus(e) { return P.pest == 'autors' ? (e.autor ? e.autor.split(', ') : [T('Altres')]) : P.pest == 'series' ? (e.serie ? [e.serie] : []) : P.pest == 'idiomes' ? [nomIdioma(e.idioma)] : e.genere.length ? e.genere.map(T) : [T('Altres')]; }
+function pinta() {
+  $('filtre').innerHTML = ''; $('gra').innerHTML = ''; $('vista').innerHTML = '';
+  if (P.pest == 'inici') { pintaInici(); return; }
+  var l = P.l.slice(), i, k, h = '';
+  if (P.pest == 'revisa') l = perRevisar();
+  l.sort(perTitol);
+  if (P.q) l = l.filter(function (e) { return pla(e.titol + ' ' + e.autor + ' ' + (e.serie || '')).indexOf(P.q) >= 0; });
+  if (P.pest == 'autors' || P.pest == 'series' || P.pest == 'generes' || P.pest == 'idiomes') {
+    var g = {}, noms = [];
+    for (i = 0; i < l.length; i++) { var ks = claus(l[i]); for (k = 0; k < ks.length; k++) { if (!g['_' + ks[k]]) { g['_' + ks[k]] = []; noms.push(ks[k]); } g['_' + ks[k]].push(l[i]); } }
+    noms.sort(natural);
+    if (P.pest == 'autors' && !P.filtre) {
+      for (i = 0; i < noms.length; i++) h += '<div class="el" onclick="triaPest(\'autors\',' + js(noms[i]) + ')"><div class="t">' + esc(noms[i]) + '</div><div class="gris">' + g['_' + noms[i]].length + '</div></div>';
+      $('vista').innerHTML = '<div class="llista">' + h + '</div>'; return;
+    }
+    if (!P.filtre || !g['_' + P.filtre]) P.filtre = noms[0];
+    if (P.pest == 'autors') h = '<span class="xip" onclick="triaPest(\'autors\')">‹ ' + T('Autors') + '</span><span class="xip on">' + esc(P.filtre) + '</span>';
+    else for (i = 0; i < noms.length; i++) h += '<span class="xip' + (noms[i] == P.filtre ? ' on' : '') + '" onclick="P.filtre=' + js(noms[i]) + ';pinta()">' + esc(noms[i]) + ' <small>' + g['_' + noms[i]].length + '</small></span>';
+    $('filtre').innerHTML = h;
+    l = P.filtre ? g['_' + P.filtre] : [];
+    if (P.pest == 'series') l.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
+  }
+  $('gra').innerHTML = graella(l) || '<div class="gris" style="margin:8px">' + (P.q ? T('No n\'he trobat cap.') : T('Aquí no hi ha cap llibre.')) + '</div>';
+  setTimeout(mandros, 30);
+}
+function pintaInici() {
+  var h = '', i, k, l = P.l, cont = l.filter(function (e) { return e.pos && e.pos.pc < 0.99; });
+  cont.sort(function (a, b) { return b.pos.ts - a.pos.ts; });
+  h += fila(T('Continuar llegint'), cont);
+  h += fila(T('Afegits fa poc'), l.slice().sort(function (a, b) { return b.t - a.t; }), "triaPest('tots')");
+  h += fila(T('Els més ben valorats'), l.filter(function (e) { return e.nota >= 4; }).sort(function (a, b) { return b.nota - a.nota; }));
+  var g = {}, noms = [];
+  for (i = 0; i < l.length; i++) for (k = 0; k < l[i].genere.length; k++) { var n = l[i].genere[k]; if (!g['_' + n]) { g['_' + n] = []; noms.push(n); } g['_' + n].push(l[i]); }
+  noms.sort(function (a, b) { return g['_' + b].length - g['_' + a].length; });
+  for (i = 0; i < Math.min(8, noms.length); i++) if (g['_' + noms[i]].length >= 3) h += fila(T(noms[i]), g['_' + noms[i]], 'triaPest(\'generes\',' + js(T(noms[i])) + ')');
+  $('vista').innerHTML = h || '<div class="gris" style="margin:8px">' + T('Aquí no hi ha cap llibre.') + '</div>';
+  setTimeout(mandros, 30);
+}
+
+/* ---------- Fitxa ---------- */
+var FX = { id: null, d: null };
+function fitxa(id) {
+  FX.id = id; FX.d = null;
+  $('fitxa').style.display = 'block'; $('fitxa').scrollTop = 0;
+  if (P.per[id]) pintaFitxa(P.per[id]); else $('fitxa').innerHTML = '';
+  getJson(api('llibres/llibre', { id: id }), function (d) { if (FX.id == id) { FX.d = d; pintaFitxa(d); } }, errXarxa(T('obrir el llibre')));
+}
+function tancaFitxa() { FX.id = null; $('fitxa').style.display = 'none'; }
+/* A l'iPad amb la icona a la pantalla d'inici, baixar dins de l'app deixaria la pantalla encallada: s'obre al Safari */
+function baixador(u, nom, pri) { return '<a class="' + (pri ? 'pri' : '') + '" href="' + esc(u) + '"' + (/iPad|iPhone|iPod/.test(navigator.userAgent) || (window.top.navigator.standalone) ? ' target="_blank"' : ' download') + '>' + esc(nom) + '</a>'; }
+function pintaFitxa(d) {
+  var u = portada(d, 460), i, h = '<button class="rodo" onclick="tancaFitxa()" title="Tornar">‹</button><div class="fx"><div id="fx-im"' + (u ? ' style="background-image:' + esc(bg(u)) + ';background-color:transparent"' : '') + '>' + (u ? '' : '<div class="lletra">' + esc(d.titol) + '</div>') + '</div><div id="fx-t"><h1>' + esc(d.titol) + '</h1><div class="fx-au">';
+  var au = d.autor ? d.autor.split(', ') : [];
+  for (i = 0; i < au.length; i++) h += (i ? ', ' : '') + '<span onclick="tancaFitxa();triaPest(\'autors\',' + js(au[i]) + ')">' + esc(au[i]) + '</span>';
+  h += '</div><div class="fx-d">';
+  if (d.nota) h += '<span class="nota">★ ' + num1(d.nota) + '</span>';
+  if (d.any) h += '<span>' + esc(d.any) + '</span>';
+  if (d.idioma) h += '<span>' + esc(nomIdioma(d.idioma)) + '</span>';
+  if (d.genere && d.genere.length) h += '<span>' + esc(d.genere.map(T).join(' · ')) + '</span>';
+  if (d.serie) h += '<br><a onclick="tancaFitxa();triaPest(\'series\',' + js(d.serie) + ')">' + esc(d.serie) + (d.num ? ' · ' + num1(d.num) : '') + '</a>';
+  h += '</div>';
+  if (d.drm) h += '<div class="fx-avis">' + T('Aquest llibre té DRM: es pot baixar, però no llegir aquí ni convertir.') + '</div>';
+  h += '<div class="fx-b">';
+  if (d.llegible) h += '<button class="pri" onclick="llegeix(' + js(d.id) + ')">' + (d.pos ? T('Continuar') + ' · ' + Math.round(100 * d.pos.pc) + '%' : T('Llegir')) + '</button>';
+  h += '</div></div></div>';
+  if (d.fitxers) {
+    if (d.resum) h += '<div class="fx-r"><p>' + esc(d.resum).replace(/\n/g, '</p><p>') + '</p></div>';
+    h += '<h2>' + T('Baixar') + '</h2><div class="fx-b">';
+    for (i = 0; i < d.fitxers.length; i++) h += baixador(d.fitxers[i].u, d.fitxers[i].ext.toUpperCase() + ' · ' + mida(d.fitxers[i].m), i == 0);
+    if (d.ext.indexOf('pdf') >= 0) h += '<a target="_blank" href="' + esc(d.fitxers.filter(function (f) { return f.ext == 'pdf'; })[0].u) + '?obre=1">' + T('Obrir') + ' PDF</a>';
+    if (d.epub) h += baixador(d.epub, 'EPUB · ' + T('convertit'));
+    if (d.kepub && d.ext.indexOf('kepub') < 0) h += baixador(d.kepub, T('Per al Kobo') + ' (KEPUB)');
+    h += '</div><div class="fx-b" style="margin-top:14px"><button onclick="obreTria(' + js(d.id) + ')">' + T('Canvia la fitxa') + '</button>' + (d.ok ? '<button onclick="triaOpcio(\'cap\')">' + T('Torna a la del fitxer') + '</button>' : '') + (d.pos ? '<button onclick="oblida(' + js(d.id) + ')">' + T('Treu de Continuar llegint') + '</button>' : '') + '</div>';
+    h += '<div class="fx-p">' + esc([d.editorial, d.isbn, d.fontNom, d.fitxers[0].nom].filter(function (x) { return x; }).join(' · ')) + '</div>';
+  }
+  $('fitxa').innerHTML = h;
+}
+function oblida(id) { post(api('llibres/pos', { id: id, treu: 1 }), '', function () { if (P.per[id]) delete P.per[id].pos; pinta(); fitxa(id); }, errXarxa(T('desar'))); }
+
+/* ---------- Triar la fitxa a mà ---------- */
+function obreTria(id) { $('tria').style.display = 'block'; $('tria').scrollTop = 0; $('tr-q').value = ''; opcions(''); }
+function tancaTria() { $('tria').style.display = 'none'; }
+function busca() { opcions(retalla($('tr-q').value)); }
+function opcions(q) {
+  var id = FX.id; $('tr-l').innerHTML = ''; $('tr-nota').textContent = T('Buscant…');
+  getJson(api('llibres/opcions', { id: id, q: q }), function (d) {
+    if (FX.id != id) return;
+    if (!$('tr-q').value) $('tr-q').value = d.cerca;
+    $('tr-nota').textContent = Tf('Fitxer: {1}', d.fitxer) + (d.opcions.length ? ' · ' + T('Toca la correcta.') : '');
+    var h = '', o;
+    for (var i = 0; i < d.opcions.length; i++) { o = d.opcions[i]; h += '<div class="op" onclick="triaOpcio(' + js(o.id) + ')"><div class="im" style="background-image:' + esc(bg(imgx(o.portada, 300))) + '">' + (o.portada ? '' : '<div class="lletra">' + esc(o.titol) + '</div>') + '</div><div class="nm">' + esc(o.titol) + '<small>' + esc([o.autor, o.any, o.fontNom].filter(function (x) { return x; }).join(' · ')) + '</small></div></div>'; }
+    $('tr-l').innerHTML = h || '<div class="gris">' + (d.errors == 2 ? T('No s\'ha pogut buscar.') : T('No he trobat res. Prova amb el títol original o un altre nom.')) + '</div>';
+  }, function () { $('tr-nota').textContent = T('No s\'ha pogut buscar.'); });
+}
+function triaOpcio(op) {
+  var id = FX.id; avis(T('Desant…'));
+  getJson(api('llibres/tria', { id: id, op: op }), function (d) { avis(T('Desat')); tancaTria(); if (FX.id == id) { FX.d = d; pintaFitxa(d); } carregaLlista(); }, function (st) { avis(st == 410 ? T('Torna a buscar-la, si us plau.') : T('No s\'ha pogut desar.')); });
+}
+
+/* ---------- Lector ---------- */
+var L = { id: null, d: null, c: 0, pg: 0, n: 1, pas: 0, gen: 0, desaT: null, tot: 0, aj: ls('llibres.lector') || {} };
+if (!L.aj.mida) L.aj = { mida: 19, fons: 'sepia' };
+function llegeix(id) {
+  L.id = id; L.d = null; L.gen++;
+  $('lector').style.display = 'block'; $('l-txt').innerHTML = ''; $('l-tit').textContent = P.per[id] ? P.per[id].titol : ''; $('l-cap').textContent = ''; $('l-pc').textContent = '';
+  estilLector(); espera(T('Obrint…')); obreLlibre(id, L.gen);
+}
+function espera(t) { $('l-esp').textContent = t || ''; }
+function obreLlibre(id, gen) {
+  getJson(api('llibres/obre', { id: id, _: Date.now() }), function (d) {
+    if (gen != L.gen) return;
+    if (d.convertint) { espera(T('S\'està convertint el llibre. Pot trigar una mica…')); setTimeout(function () { if (gen == L.gen) obreLlibre(id, gen); }, 3000); return; }
+    L.d = d; L.tot = 0; for (var i = 0; i < d.caps.length; i++) L.tot += d.caps[i];
+    $('l-tit').textContent = d.titol; $('l-ind').style.display = d.toc.length ? '' : 'none';
+    if (!d.caps.length) { espera(T('No s\'ha pogut obrir aquest llibre.')); return; }
+    var p = d.pos || { c: 0, f: 0 };
+    capitol(Math.min(p.c, d.caps.length - 1), { f: p.f });
+  }, function () { if (gen == L.gen) espera(T('No s\'ha pogut obrir aquest llibre.')); });
+}
+/* on: { f: fracció } | { fi: true } | { a: id d'un punt del capítol } */
+function capitol(c, on) {
+  if (!L.d || c < 0 || c >= L.d.caps.length) return;
+  var gen = ++L.gen; tancaCaixes();
+  getText(api('llibres/cap', { id: L.id, n: c }), function (h) {
+    if (gen != L.gen) return;
+    L.c = c; espera(''); var t = $('l-txt');
+    t.className = L.d.imatges || (!h.replace(/<[^>]+>/g, '').trim() && /<img/.test(h)) ? 'imatge' : '';
+    t.innerHTML = h; maqueta(); posa(on);
+    /* en arribar les imatges el text es mou: es torna a comptar sense perdre el lloc */
+    var im = t.getElementsByTagName('img'), falten = 0, i;
+    function fet() { if (--falten > 0 || gen != L.gen) return; var f = L.n > 1 ? L.pg / L.n : 0; maqueta(); posa(L.mogut ? { f: f } : on); }
+    L.mogut = false;
+    for (i = 0; i < im.length; i++) if (!im[i].complete) { falten++; im[i].onload = im[i].onerror = fet; }
+  }, function () { if (gen == L.gen) espera(T('No s\'ha pogut carregar el capítol.')); });
+}
+function maqueta() {
+  var W = $('lector').clientWidth, m = Math.max(20, Math.round(W * 0.06)), w = Math.min(W - 2 * m, Math.round(L.aj.mida * 38)), v = $('l-vis'), t = $('l-txt'), g = 40;
+  v.style.width = w + 'px'; v.style.left = Math.round((W - w) / 2) + 'px';
+  t.style.fontSize = L.aj.mida + 'px';
+  t.style.webkitColumnWidth = t.style.columnWidth = w + 'px'; t.style.webkitColumnGap = t.style.columnGap = g + 'px';
+  var im = t.getElementsByTagName('img'), H = v.clientHeight; for (var i = 0; i < im.length; i++) im[i].style.maxHeight = (H - 10) + 'px';
+  L.pas = w + g; L.n = Math.max(1, Math.round((t.scrollWidth + g) / L.pas));
+}
+function posa(on) {
+  var pg = 0, e;
+  if (on.fi) pg = L.n - 1; else if (on.f) pg = Math.floor(on.f * L.n + 0.001);
+  else if (on.a && (e = document.getElementById('l-' + on.a))) pg = Math.floor((e.getBoundingClientRect().left - $('l-txt').getBoundingClientRect().left + 2) / L.pas);
+  pagina(pg);
+}
+function pagina(pg) {
+  L.pg = Math.max(0, Math.min(L.n - 1, pg));
+  var x = 'translate3d(' + (-L.pg * L.pas) + 'px,0,0)', t = $('l-txt'); t.style.webkitTransform = x; t.style.transform = x;
+  $('l-cap').textContent = nomCapitol(); $('l-pc').textContent = Math.round(100 * percent()) + '%';
+  clearTimeout(L.desaT); L.desaT = setTimeout(desaPos, 1200);
+}
+function percent() {
+  var s = 0; for (var i = 0; i < L.c; i++) s += L.d.caps[i];
+  if (L.c == L.d.caps.length - 1 && L.pg == L.n - 1) return 1;
+  return L.tot ? Math.min(0.999, (s + L.d.caps[L.c] * L.pg / L.n) / L.tot) : 0;
+}
+function nomCapitol() { var r = ''; for (var i = 0; i < L.d.toc.length; i++) if (L.d.toc[i][1] <= L.c) r = L.d.toc[i][0]; else break; return r || (L.c + 1) + ' / ' + L.d.caps.length; }
+function desaPos() {
+  if (!L.d || !L.id) return;
+  var id = L.id, p = { c: L.c, f: L.pg / L.n, pc: percent(), ts: Date.now() };
+  post(api('llibres/pos', { id: id, c: p.c, f: p.f.toFixed(5), pc: p.pc.toFixed(5) }), '', function () { if (P.per[id]) P.per[id].pos = p; }, function () { });
+}
+function passa(d) {
+  if (!L.d) return; tancaCaixes(); L.mogut = true;
+  if (L.pg + d >= L.n) { if (L.c < L.d.caps.length - 1) capitol(L.c + 1, { f: 0 }); }
+  else if (L.pg + d < 0) { if (L.c > 0) capitol(L.c - 1, { fi: true }); }
+  else pagina(L.pg + d);
+}
+function tancaLector() {
+  clearTimeout(L.desaT); desaPos(); L.gen++; var id = L.id; L.id = null; L.d = null;
+  $('lector').style.display = 'none'; $('l-txt').innerHTML = ''; tancaCaixes();
+  setTimeout(function () { pinta(); if (FX.id == id && P.per[id] && FX.d) { FX.d.pos = P.per[id].pos; pintaFitxa(FX.d); } }, 250);
+}
+function estilLector() { $('lector').className = L.aj.fons; ls('llibres.lector', L.aj); }
+function tancaCaixes() { $('l-mida').style.display = 'none'; $('l-toc').style.display = 'none'; }
+function caixa(id) {
+  var ob = $(id).style.display == 'block'; tancaCaixes(); if (ob) return;
+  var h = '', i;
+  if (id == 'l-mida') {
+    h = '<div class="f"><button onclick="lletra(-1)" style="font-size:15px">A−</button><button onclick="lletra(1)" style="font-size:22px">A+</button></div><div class="f">';
+    var fs = [['clar', 'Clar', '#fff', '#1a1a1a'], ['sepia', 'Sèpia', '#f6ecd8', '#43321f'], ['fosc', 'Fosc', '#0b0d10', '#c9cdd3']];
+    for (i = 0; i < 3; i++) h += '<button class="' + (L.aj.fons == fs[i][0] ? 'on' : '') + '" style="background:' + fs[i][2] + ';color:' + fs[i][3] + '" onclick="fonsLector(\'' + fs[i][0] + '\')">' + T(fs[i][1]) + '</button>';
+    h += '</div>';
+  } else if (L.d) {
+    var ara = -1; for (i = 0; i < L.d.toc.length; i++) if (L.d.toc[i][1] <= L.c) ara = i;
+    for (i = 0; i < L.d.toc.length; i++) h += '<div class="x' + (i == ara ? ' on' : '') + '" style="padding-left:' + (6 + 16 * L.d.toc[i][3]) + 'px" onclick="vesToc(' + i + ')">' + esc(L.d.toc[i][0]) + '</div>';
+  }
+  $(id).innerHTML = h; $(id).style.display = 'block';
+  if (id == 'l-toc') { var o = $(id).querySelector('.on'); if (o) $(id).scrollTop = o.offsetTop - 80; }
+}
+function lletra(d) { var f = L.pg / L.n; L.aj.mida = Math.max(13, Math.min(34, L.aj.mida + d * 2)); estilLector(); if (L.d) { maqueta(); posa({ f: f }); } }
+function fonsLector(f) { L.aj.fons = f; estilLector(); tancaCaixes(); }
+function vesToc(i) { var t = L.d.toc[i]; if (t[1] == L.c && t[2]) { tancaCaixes(); L.mogut = true; posa({ a: t[2] }); } else capitol(t[1], { a: t[2] }); }
+/* tocar a la dreta o lliscar avança; a l'esquerra, enrere; un enllaç del llibre hi va */
+(function () {
+  var x0 = null, y0 = 0, lli = 0, z = $('lector');
+  z.addEventListener('touchstart', function (e) { if (e.touches.length == 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } else x0 = null; }, false);
+  z.addEventListener('touchmove', function (e) { var t = e.target; while (t && t != z) { if (t.className == 'l-caixa') return; t = t.parentNode; } e.preventDefault(); }, false);
+  z.addEventListener('touchend', function (e) {
+    if (x0 === null) return; var c = e.changedTouches[0], dx = c.clientX - x0; x0 = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(c.clientY - y0)) { lli = Date.now(); passa(dx < 0 ? 1 : -1); }
+  }, false);
+  z.addEventListener('click', function (e) {
+    if (Date.now() - lli < 500) return;
+    var t = e.target;
+    while (t && t != z) {
+      if (t.id == 'l-top' || t.className == 'l-caixa') return;
+      if (t.getAttribute && t.getAttribute('data-c')) { var c = +t.getAttribute('data-c'), a = t.getAttribute('data-a'); if (c == L.c && a) { L.mogut = true; posa({ a: a }); } else capitol(c, { a: a }); return; }
+      t = t.parentNode;
+    }
+    if ($('l-mida').style.display == 'block' || $('l-toc').style.display == 'block') { tancaCaixes(); return; }
+    passa(e.clientX < z.clientWidth * 0.33 ? -1 : 1);
+  }, false);
+  document.addEventListener('keydown', function (e) {
+    if (!L.id) return; var k = e.keyCode;
+    if (k == 39 || k == 34 || k == 32) { e.preventDefault(); passa(1); } else if (k == 37 || k == 33) { e.preventDefault(); passa(-1); } else if (k == 27) tancaLector();
+  }, false);
+  var rt = null;
+  window.addEventListener('resize', function () { if (!L.d) return; clearTimeout(rt); rt = setTimeout(function () { if (!L.d) return; var f = L.pg / L.n; maqueta(); posa({ f: f }); }, 200); }, false);
+  window.addEventListener('pagehide', function () { if (L.d) desaPos(); }, false);
+})();
+window.casaMostra = function () { if (!L.id) carregaLlista(); };
+iniciaMandros();
+carregaLlista();
+</script>
+</body>
+</html>

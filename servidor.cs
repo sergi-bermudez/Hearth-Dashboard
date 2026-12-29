@@ -60,10 +60,11 @@ public static class CasaServidor
             return l;
         }
     }
+    internal static string DirWww { get { return Www; } }
     internal static string DirArrel { get { return Path.GetDirectoryName(Www.TrimEnd('\\')); } }
     static int Port = 8080;
     static DateTime Arrencada = DateTime.Now;
-    static readonly string[] Categories = { "pelis", "musica", "fotos" };
+    static readonly string[] Categories = { "pelis", "musica", "fotos", "llibres" };
     static readonly SemaphoreSlim Sem = new SemaphoreSlim(2);
     static readonly object FotoLock = new object();
     internal static readonly object DadesLock = new object();
@@ -160,6 +161,7 @@ public static class CasaServidor
         RefrescaFotos();
         Musica.Indexa();
         Pelis.Indexa();
+        Llibres.Indexa();
         Mdns.Inicia("hearth");
         if (FuncioActiva("spotify")) Spotify.AlArrencar();
         if (FuncioActiva("whatsapp")) WhatsApp.AlArrencar();
@@ -198,6 +200,7 @@ public static class CasaServidor
                     Console.WriteLine(DateTime.Now.ToString("HH:mm:ss") + " " + ctx.Request.HttpMethod + " " + cami);
                 Api(cami.Substring(5), q, ctx);
             }
+            else if (cami == "/books" || cami.StartsWith("/books/")) Llibres.Books(cami, q, ctx);
             else if (cami.StartsWith("/f/"))
             {
                 int s = cami.IndexOf('/', 3);
@@ -287,7 +290,7 @@ public static class CasaServidor
             case "pujar":
                 {
                     if (!post) { Error(res, 405, "POST"); return; }
-                    string dir = Ruta(c, p);
+                    string dir = c == "llibres" ? null : Ruta(c, p);      // a la biblioteca de llibres no s'hi escriu mai
                     if (dir == null) { Error(res, 400, "Ruta"); return; }
                     Directory.CreateDirectory(dir);
                     string nomf = NomNet(Q(q, "nom"));
@@ -354,6 +357,7 @@ public static class CasaServidor
         if (nom.StartsWith("ecoflow/")) { EcoFlow.Api(nom.Substring(8), q, ctx); return; }
         if (nom == "agenda") { Agenda.Api(q, ctx); return; }
         if (nom.StartsWith("pelis/")) { Pelis.Api(nom, q, ctx); return; }
+        if (nom.StartsWith("llibres/")) { Llibres.Api(nom.Substring(8), q, ctx); return; }
         if (nom == "musica") { Musica.Api(q, ctx); return; }
         if (nom.StartsWith("youtube/") && nom != "youtube/instal-la") { YouTube.Api(nom.Substring(8), q, ctx); return; }
         if (nom == "agenda/calendaris") { Agenda.Llista(q, ctx); return; }
@@ -436,6 +440,7 @@ public static class CasaServidor
                             noves.TryGetValue("fotos", out fotosAra);
                             noves.Remove("documents");
                             Arrels = noves;
+                            Llibres.Indexa();
                             if (fotosAbans != fotosAra)
                             {
                                 FotoEscaneig = DateTime.MinValue;
@@ -1073,7 +1078,7 @@ public static class CasaServidor
 
     // ---------- Fitxers ----------
     internal static void EnviarFitxer(HttpListenerContext ctx, string full) { EnviarFitxer(ctx, full, null); }
-    internal static void EnviarFitxer(HttpListenerContext ctx, string full, string cache)
+    internal static void EnviarFitxer(HttpListenerContext ctx, string full, string cache, string tipus = null)
     {
         HttpListenerResponse res = ctx.Response;
         FileInfo fi = new FileInfo(full);
@@ -1088,7 +1093,7 @@ public static class CasaServidor
             return;
         }
         long len = fi.Length;
-        string ct = Tipus(fi.Extension);
+        string ct = tipus ?? Tipus(fi.Extension);
         res.ContentType = ct;
         res.AddHeader("Accept-Ranges", "bytes");
         res.AddHeader("Cache-Control", cache ?? (ct.StartsWith("text/") || ct.StartsWith("application/json") || ct.StartsWith("application/javascript") || ct.Contains("manifest") ? "no-cache" : "max-age=86400"));
@@ -1199,7 +1204,7 @@ public static class CasaServidor
         catch { return null; }
     }
 
-    static Dictionary<string, string> Consulta(string qs)
+    internal static Dictionary<string, string> Consulta(string qs)
     {
         Dictionary<string, string> d = new Dictionary<string, string>();
         foreach (string part in qs.Split('&'))

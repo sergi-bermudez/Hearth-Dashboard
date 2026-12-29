@@ -487,7 +487,7 @@ body{background:#000}
 <script src="comu.js"></script>
 <script src="qr.js"></script>
 <script>
-var NOMS = { pelis: 'Pel·lícules', musica: 'Música', fotos: 'Fotos' };
+var NOMS = { pelis: 'Pel·lícules', musica: 'Música', fotos: 'Fotos', llibres: 'Llibres' };
 var C = { config: null, aj: null, canals: [], ex: { c: null, ruta: '' }, ciutat: null };
 
 function carrega() {
@@ -543,7 +543,7 @@ function desaCarpetes() {
   postJson(api('admin/config'), { carpetes: n }, function (d) {
     if (d) { C.config = d; pintaCarpetes(); }
     avis('Carpetes desades');
-    if (Casa) Casa.fotosRecarrega();
+    if (Casa) { Casa.fotosRecarrega(); if (Casa.carpetesCanviades) Casa.carpetesCanviades(); }
   }, errXarxa('desar'));
 }
 function obreExplorador(c) {
@@ -747,7 +747,7 @@ function afegeixGoogleHome() {
 
 /* Mode infantil */
 var INFC = { d: { actiu: false, pin: '', apps: ['radio', 'musica'] } };
-var APPS_INF = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['casa', 'Casa'], ['compra', 'Compra'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['webs', 'Webs']];
+var APPS_INF = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['llibres', 'Llibres'], ['casa', 'Casa'], ['compra', 'Compra'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['webs', 'Webs']];
 function infCarrega() {
   dadesInf(function (d) {
     if (d) INFC.d = d;
@@ -1124,6 +1124,7 @@ function svPinta() {
   h += '<h3 class="sv-h">' + T('Què hi ha en aquest PC') + '</h3>';
   for (i = 0; i < cs.length; i++) {
     var c = cs[i], fora = am.indexOf(c.c) >= 0, n = SV.n[c.c];
+    if (c.c == 'llibres' && !c.ruta) continue;      /* opcional: fins que no es tria no es dona per error */
     h += '<div class="sv-f"><i style="background:' + (!c.existeix ? '#ff453a' : fora ? '#ff9f0a' : '#30d158') + '"></i><div class="sv-c"><b>' + esc(T(NOMS[c.c] || c.c)) + (c.existeix && n >= 0 ? ' <small>' + milers(n) + '</small>' : '') + '</b><div>' + esc(c.ruta || '–') + '</div>' +
       (!c.existeix ? '<em>' + T('No trobo aquesta carpeta.') + '</em>' : fora ? '<em>' + T('Amagada en aquest aparell: per això no en surt la pestanya.') + '</em>' : c.c == 'pelis' && SV.estat ? '<em>' + esc(SV.estat) + '</em>' : '') + '</div>' +
       (!c.existeix ? '<button onclick="obreSec(\'carpetes\')">' + T('Tria-la') + '</button>' : fora ? '<button class="pri" onclick="svMostra(\'' + esc(c.c) + '\')">' + T('Mostra-la') + '</button>' : '') + '</div>';
@@ -1137,6 +1138,7 @@ function svMostra(id) { dpApp(id, true); dpApps(); svPinta(); pintaCarpetes(); a
 /* només quan s'obre la pantalla: la llista de pel·lícules pot ser llarga */
 function svCompta() {
   getJson(api('pelis/llista'), function (d) { SV.n.pelis = (d.pelis || []).length; SV.estat = d.estat || ''; if (C.config) svPinta(); }, function () { });
+  getJson(api('llibres/llista'), function (d) { SV.n.llibres = (d.llibres || []).length; if (C.config) svPinta(); }, function () { });
 }
 function svCopia() {
   var t = $('sv-u').textContent, a = document.createElement('textarea'), ok = false; a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; a.setAttribute('readonly', ''); document.body.appendChild(a);
@@ -1415,7 +1417,7 @@ function omplInici() {
   pintaPassis();
 }
 /* apps visibles en aquest aparell (es desa en aquest navegador: cada aparell, les seves) */
-var DP_APPS = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['casa', 'Casa'], ['compra', 'Compra'], ['alarmes', 'Alarmes'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['webs', 'Webs']];
+var DP_APPS = [['musica', 'Música'], ['spotify', 'Spotify'], ['radio', 'Ràdio'], ['podcasts', 'Pòdcasts'], ['pelis', 'Pel·lícules'], ['tv', 'TV'], ['youtube', 'YouTube'], ['futbol', 'Futbol'], ['llibres', 'Llibres'], ['casa', 'Casa'], ['compra', 'Compra'], ['alarmes', 'Alarmes'], ['fotos', 'Fotos'], ['missatges', 'Missatges'], ['webs', 'Webs']];
 function dpAmaga() { try { return JSON.parse(localStorage.getItem('casa.amaga') || '[]') || []; } catch (e) { return []; } }
 function dpApps() {
   var b = $('dp-apps'); if (!b) return; var am = dpAmaga(), h = '';

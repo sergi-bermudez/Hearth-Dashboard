@@ -30,7 +30,7 @@ public static class Media
         return new Dictionary<string, object>();
     }
     static string A(string k, string def) { object v; Dictionary<string, object> a = Ajustos(); return a.TryGetValue(k, out v) && v != null && v.ToString() != "" ? v.ToString() : def; }
-    static bool Internet() { return A("internet", "true").ToLowerInvariant() != "false"; }
+    internal static bool Internet() { return A("internet", "true").ToLowerInvariant() != "false"; }
 
     // ---------- Respecte pels serveis de fora: poques peticions per lloc, memoria cau i pausa si diuen prou ----------
     static readonly Dictionary<string, DateTime> properaPerLloc = new Dictionary<string, DateTime>();
@@ -40,7 +40,7 @@ public static class Media
     static int Interval(string host)
     {
         if (host.Contains("itunes.apple.com")) return 3200;      // l'API d'iTunes accepta unes 20 peticions per minut
-        if (host.Contains("omdbapi.com")) return 1000;
+        if (host.Contains("omdbapi.com") || host == "openlibrary.org" || host.Contains("googleapis.com")) return 1000;
         if (host.Contains("upload.wikimedia.org")) return 350;
         if (host.Contains("wikipedia.org") || host.Contains("wikidata.org")) return 250;
         if (host.Contains("themoviedb.org")) return 120;
@@ -105,7 +105,7 @@ public static class Media
         finally { xarxa.Release(); }
     }
 
-    static object JsonDe(string url, int ms)
+    internal static object JsonDe(string url, int ms)
     {
         JavaScriptSerializer js = new JavaScriptSerializer();
         js.MaxJsonLength = int.MaxValue;

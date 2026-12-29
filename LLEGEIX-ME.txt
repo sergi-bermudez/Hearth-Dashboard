@@ -10,6 +10,8 @@ Què és
   Escoltar .... Música (etiquetes: artistes, àlbums, estils, dècades), Spotify,
                 Ràdio (per país, idioma i estil) i Pòdcasts.
   Mirar ....... Pel·lícules (com el Plex), TV del món (iptv-org) i YouTube.
+  Llibres ..... la carpeta d'EPUB (o la del Calibre) amb portades i resums, per
+                llegir al navegador o baixar a hearth.local:8080/books (Kobo inclòs).
   Fotos ....... les fotos del PC i les de Google Fotos (sincronització nocturna).
   Missatges ... WhatsApp (llegir i respondre) amb avisos al dashboard.
   Webs ........ webs del PC (per exemple Google Home) vistes i tocades a l'iPad.
