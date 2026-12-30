@@ -48,7 +48,7 @@ public static class MiHome
 
     // (es canvien nomes a les proves)
     internal static string BaseCompte = "https://account.xiaomi.com", BaseFitxes = "https://miot-spec.org/miot-spec-v2", BaseApi = "https://{0}api.io.mi.com/app";
-    internal static bool Proves;
+    internal static bool Proves = false;
     static readonly string[] Regions = { "de", "sg", "us", "ru", "i2", "in", "tw", "cn" };
 
     // El nom porta un guionet expressament: api/dades nomes serveix noms sense, i aqui hi ha les claus
