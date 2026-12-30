@@ -30,7 +30,7 @@ public static class EcoFlow
     static string Fitxer { get { return Path.Combine(CasaServidor.DirDades, "ecoflow.json"); } }
     static Dictionary<string, object> Ajustos()
     {
-        try { if (File.Exists(Fitxer)) { Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(Fitxer, Encoding.UTF8)) as Dictionary<string, object>; if (d != null) return d; } }
+        try { if (File.Exists(Fitxer)) { Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(Secrets.Llegeix(Fitxer) ?? "") as Dictionary<string, object>; if (d != null) return d; } }
         catch { }
         return new Dictionary<string, object>();
     }
@@ -304,7 +304,7 @@ public static class EcoFlow
             if (d.ContainsKey("sn")) a["sn"] = S(d, "sn").Trim().ToUpperInvariant();
             if (S(d, "pass") != "") a["pass"] = S(d, "pass");
             if (d.ContainsKey("treu")) a = new Dictionary<string, object>();
-            File.WriteAllText(Fitxer, new JavaScriptSerializer().Serialize(a), new UTF8Encoding(false));
+            Secrets.Escriu(Fitxer, new JavaScriptSerializer().Serialize(a));
             lock (lk) { estat.Clear(); darrera = DateTime.MinValue; error = ""; connectat = false; }
             Inicia();
         }

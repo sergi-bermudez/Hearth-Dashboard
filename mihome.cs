@@ -68,14 +68,14 @@ public static class MiHome
     {
         lock (lkFitxer)
         {
-            try { if (File.Exists(Fitxer)) { Dictionary<string, object> d = Json(File.ReadAllText(Fitxer, Encoding.UTF8)) as Dictionary<string, object>; if (d != null) return d; } }
+            try { if (File.Exists(Fitxer)) { Dictionary<string, object> d = Json(Secrets.Llegeix(Fitxer) ?? "") as Dictionary<string, object>; if (d != null) return d; } }
             catch { }
             return new Dictionary<string, object>();
         }
     }
     static void Desa(Dictionary<string, object> a)
     {
-        lock (lkFitxer) File.WriteAllText(Fitxer, CasaServidor.ToJson(a), new UTF8Encoding(false));
+        lock (lkFitxer) Secrets.Escriu(Fitxer, CasaServidor.ToJson(a));
     }
     static bool Configurat(Dictionary<string, object> a) { return S(a, "userId") != "" && S(a, "passToken") != ""; }
 

@@ -170,6 +170,7 @@ public static class CasaServidor
         Actualitza.Inicia();
         Botigues.Inicia();
         Alarmes.Inicia();
+        Secrets.Inicia(300);
         try { EcoFlow.Inicia(); } catch { }
         Webs.Inicia();
         while (true)
@@ -307,7 +308,7 @@ public static class CasaServidor
             case "dades":
                 {
                     string n = Q(q, "n");
-                    if (!Regex.IsMatch(n, "^[a-z0-9_]{1,40}$") || n == "tuya") { Error(res, 400, "Nom"); return; }
+                    if (!Regex.IsMatch(n, "^[a-z0-9_]{1,40}$") || n == "tuya" || n == "ecoflow") { Error(res, 400, "Nom"); return; }
                     string f = Path.Combine(Dades, n + ".json");
                     if (post)
                     {

@@ -187,7 +187,7 @@ public static partial class GFotos
         try { Descarrega(url, f, null); }
         catch
         {
-            string gal = File.Exists(FitxerGaletes) ? File.ReadAllText(FitxerGaletes) : null;
+            string gal = Secrets.Llegeix(FitxerGaletes);
             try { Descarrega(url, f, gal); } catch { return null; }
         }
         try { long d = Convert.ToInt64(e["data"]); File.SetLastWriteTime(f, new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(d).ToLocalTime()); } catch { }
@@ -334,7 +334,7 @@ public static partial class GFotos
                         object[] gl = c.Envia("Network.getCookies", CasaServidor.Dic("urls", new string[] { "https://photos.google.com/", "https://photos.fife.usercontent.google.com/", "https://lh3.googleusercontent.com/" }), 5000)["cookies"] as object[];
                         StringBuilder sb = new StringBuilder();
                         if (gl != null) foreach (object o in gl) { Dictionary<string, object> g = o as Dictionary<string, object>; if (g != null) sb.Append(g["name"]).Append('=').Append(g["value"]).Append("; "); }
-                        File.WriteAllText(FitxerGaletes, sb.ToString());
+                        Secrets.Escriu(FitxerGaletes, sb.ToString());
                     }
                     catch { }
                     lock (lk) { llistaNuvol = nuvolNou; }

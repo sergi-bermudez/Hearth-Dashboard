@@ -26,7 +26,7 @@ public static class Tuya
         {
             if (File.Exists(Fitxer))
             {
-                Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(Fitxer, Encoding.UTF8)) as Dictionary<string, object>;
+                Dictionary<string, object> d = new JavaScriptSerializer().DeserializeObject(Secrets.Llegeix(Fitxer) ?? "") as Dictionary<string, object>;
                 if (d != null) return d;
             }
         }
@@ -274,7 +274,7 @@ public static class Tuya
             if (d == null) { CasaServidor.Error(res, 400, "JSON"); return; }
             foreach (string k in new string[] { "id", "regio", "uid" }) if (d.ContainsKey(k)) a[k] = S(d, k);
             if (S(d, "secret") != "") a["secret"] = S(d, "secret");
-            File.WriteAllText(Fitxer, new JavaScriptSerializer().Serialize(a), new UTF8Encoding(false));
+            Secrets.Escriu(Fitxer, new JavaScriptSerializer().Serialize(a));
             lock (lk) { token = null; cauData = DateTime.MinValue; }
         }
         Dictionary<string, object> o = new Dictionary<string, object>();

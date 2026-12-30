@@ -212,7 +212,7 @@ public static partial class GFotos
             object[] gl = p.Envia("Network.getCookies", CasaServidor.Dic("urls", new string[] { "https://photos.google.com/", "https://photos.fife.usercontent.google.com/", "https://lh3.googleusercontent.com/" }), 5000)["cookies"] as object[];
             StringBuilder sb = new StringBuilder();
             if (gl != null) foreach (object o in gl) { Dictionary<string, object> g = o as Dictionary<string, object>; if (g != null) sb.Append(g["name"]).Append('=').Append(g["value"]).Append("; "); }
-            if (sb.Length > 0) File.WriteAllText(FitxerGaletes, sb.ToString());
+            if (sb.Length > 0) Secrets.Escriu(FitxerGaletes, sb.ToString());
         }
         catch { }
     }
