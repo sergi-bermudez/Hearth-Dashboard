@@ -806,6 +806,7 @@ function desaFuncions() {
 
 /* Mi Home */
 var MI = { t: null };
+var MI_REG = { de: 'Europa', cn: 'Xina', sg: 'Singapur', us: 'Estats Units', ru: 'Rússia', i2: 'Índia', 'in': 'Índia', tw: 'Taiwan' };
 function miCarrega() { getJson(api('admin/mihome/ajustos'), miPinta, function () { }); }
 function miPinta(d) {
   clearTimeout(MI.t);
@@ -814,8 +815,9 @@ function miPinta(d) {
   if (qr) { if ($('mi-img').src != d.qr) $('mi-img').src = d.qr; if (/^https:/.test(d.url)) $('mi-url').href = d.url; }
   for (i = 0; i < l.length; i++) {
     a = l[i];
-    h += '<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.07)">' + esc(a.nom) + ' <span class="gris petit">' + esc(a.model) + ' · ' + esc(!a.sap ? T('Hearth no el sap controlar') : !a.online ? T('Desconnectat') : a.xarxa ? T('Per la xarxa de casa') : T('Pel núvol')) + '</span></div>';
+    h += '<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.07)">' + esc(a.nom) + ' <span class="gris petit">' + esc(a.model) + ' · ' + esc(T(MI_REG[a.regio] || a.regio || '')) + ' · ' + esc(!a.sap ? T('Hearth no el sap controlar') : !a.llegit ? T('Comprovant…') : !a.online ? T('Desconnectat') : a.xarxa ? T('Per la xarxa de casa') : T('Pel núvol')) + '</span></div>';
   }
+  if (d.regionsMal && d.regionsMal.length) { for (i = 0, a = []; i < d.regionsMal.length; i++) a.push(T(MI_REG[d.regionsMal[i]] || d.regionsMal[i])); h += '<div class="desc" style="margin-top:10px">' + esc(Tf('Aquestes regions de Xiaomi no han respost: {1}. Si et falta algun aparell, torna a entrar.', a.join(', '))) + '</div>'; }
   $('mi-llista').innerHTML = h;
   $('mi-treu').style.display = d.dins ? '' : 'none';
   $('mi-entra').textContent = d.dins ? T('Tornar a entrar') : T('Entrar amb un codi QR');
@@ -827,8 +829,8 @@ function miPinta(d) {
   $('mi-estat').textContent = txt;
   if (d.dins && C.aj && !C.aj.mihome && d.estat != 'espera') { C.aj.mihome = true; desaDades('ajustos', C.aj, function () { valorsMenu(); if (Casa) Casa.recarrega(); }); }
   if (d.estat == 'espera' || d.estat == 'llista') MI.t = setTimeout(miCarrega, 2000);
-  /* en acabar, una primera lectura perquè la llista digui per on va cada aparell */
-  else if (d.estat == 'fet' && !MI.llegit) { MI.llegit = true; getJson(api('mihome/dispositius'), miCarrega, function () { }); }
+  /* una lectura perquè la llista digui com està i per on va cada aparell */
+  else if (d.dins && !MI.llegit) { MI.llegit = true; getJson(api('mihome/dispositius'), miCarrega, function () { }); }
 }
 function miErr(st, txt) { var m = ''; try { m = JSON.parse(txt).error; } catch (e) { } $('mi-estat').textContent = m ? T(m) : T('No s\'ha pogut connectar'); }
 function miEntra() { MI.llegit = false; $('mi-estat').textContent = T('Connectant…'); peticio('POST', api('admin/mihome/entra'), '', function (t) { miPinta(JSON.parse(t)); }, miErr); }

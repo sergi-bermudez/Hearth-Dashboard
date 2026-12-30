@@ -23,7 +23,7 @@ public static class MiHome
     class Disp
     {
         public string did, nom, token, ip, model, regio;
-        public bool fill, nuvolOnline, online, nomesNuvol, perXarxa;
+        public bool llegit, fill, nuvolOnline, online, nomesNuvol, perXarxa;
         public DateTime senseXarxaFins = DateTime.MinValue;
         public readonly Dictionary<string, object> vals = new Dictionary<string, object>();
         // el que s'acaba de demanar: durant uns segons mana per sobre del que digui el nuvol, que va una mica endarrerit
@@ -38,6 +38,7 @@ public static class MiHome
     static readonly object lkRefresca = new object();  // una sola lectura a la vegada
     static readonly object lkFitxer = new object();
     static List<Disp> disps;
+    static List<string> senseResposta = new List<string>();
     static readonly Dictionary<string, Fitxa> fitxes = new Dictionary<string, Fitxa>();
     static readonly Dictionary<string, DateTime> fitxaFallada = new Dictionary<string, DateTime>();
     static DateTime llistaData = DateTime.MinValue, estatData = DateTime.MinValue, nuvolData = DateTime.MinValue, renovaNo = DateTime.MinValue;
@@ -319,34 +320,43 @@ public static class MiHome
             Dictionary<string, object> a = Ajustos();
             string compte = S(a, "userId");
             List<string> regions = new List<string>();
-            if (!totes) foreach (object r in L(a, "regions")) regions.Add(Convert.ToString(r));
+            // (fins a la 4.57.1 es desaven tambe les regions velles: es tornen a mirar totes un cop)
+            if (!totes && S(a, "triaRegio") == "2") foreach (object r in L(a, "regions")) regions.Add(Convert.ToString(r));
             if (regions.Count == 0) regions.AddRange(Regions);
-            Dictionary<string, Dictionary<string, object>> tots = new Dictionary<string, Dictionary<string, object>>();
-            List<string> ambAparells = new List<string>(), ordre = new List<string>();
-            Exception err = null; int be = 0;
+            Dictionary<string, List<Dictionary<string, object>>> perRegio = new Dictionary<string, List<Dictionary<string, object>>>();
+            List<string> fallades = new List<string>();
+            Exception err = null;
             foreach (string reg in regions)
             {
-                try
-                {
-                    int abans = tots.Count;
-                    foreach (Dictionary<string, object> d in LlistaRegio(reg, compte))
-                    {
-                        string did = S(d, "did");
-                        if (did == "" || tots.ContainsKey(did)) continue;
-                        d["regio"] = reg; tots[did] = d; ordre.Add(did);
-                    }
-                    be++;
-                    if (tots.Count > abans) ambAparells.Add(reg);
-                }
+                try { perRegio[reg] = LlistaRegio(reg, compte); }
                 catch (Caducat) { throw; }
-                catch (Exception e) { err = e; }
+                catch (Exception e) { err = e; fallades.Add(reg); Console.WriteLine("  Mi Home: regi\u00f3 " + reg + ": " + e.Message); }
             }
-            if (be == 0 && err != null) throw err;
-            // si una regio ha fallat, els seus aparells d'abans es conserven
+            if (perRegio.Count == 0 && err != null) throw err;
             List<Disp> nous = new List<Disp>(), abansL;
             lock (lk) abansL = disps ?? DeFitxer(a);
-            foreach (string did in ordre) nous.Add(Crea(tots[did], abansL));
-            if (err != null) foreach (Disp v in abansL) if (!tots.ContainsKey(v.did)) nous.Add(v);
+            // si falla la regio d'algun aparell que ja teniem, la llista no es toca fins que torni a respondre
+            if (abansL.Exists(delegate (Disp x) { return fallades.Contains(x.regio); })) throw err;
+            // Un mateix aparell pot constar a dues regions (si algun cop s'ha canviat la de l'app): el registre vell hi queda,
+            // desconnectat i amb el nom d'abans. Mana la regio que te mes aparells connectats.
+            List<string> ordreR = new List<string>(perRegio.Keys);
+            ordreR.Sort(delegate (string x, string y) { int c = Connectats(perRegio[y]).CompareTo(Connectats(perRegio[x])); return c != 0 ? c : regions.IndexOf(x).CompareTo(regions.IndexOf(y)); });
+            bool algunConnectat = ordreR.Count > 0 && Connectats(perRegio[ordreR[0]]) > 0;
+            Dictionary<string, Dictionary<string, object>> tots = new Dictionary<string, Dictionary<string, object>>();
+            List<string> ambAparells = new List<string>(), ordre = new List<string>();
+            foreach (string reg in ordreR)
+            {
+                if (algunConnectat && Connectats(perRegio[reg]) == 0) continue;   // una regio on tot esta desconnectat son registres vells
+                foreach (Dictionary<string, object> d in perRegio[reg])
+                {
+                    string did = S(d, "did");
+                    Dictionary<string, object> hi;
+                    if (did == "") continue;
+                    if (tots.TryGetValue(did, out hi)) { if (Cert(S(hi, "isOnline")) || !Cert(S(d, "isOnline"))) continue; } else ordre.Add(did);
+                    d["regio"] = reg; tots[did] = d;
+                }
+            }
+            foreach (string did in ordre) { nous.Add(Crea(tots[did], abansL)); if (!ambAparells.Contains(S(tots[did], "regio"))) ambAparells.Add(S(tots[did], "regio")); }
             foreach (Disp v in nous) CarregaFitxa(v.model);
             lock (lkCarrega) cataleg = null;
             List<object> desat = new List<object>();
@@ -356,12 +366,19 @@ public static class MiHome
                 Dictionary<string, object> b = Ajustos();
                 if (S(b, "userId") != compte) return;   // s'ha tret el compte mentrestant
                 b["aparells"] = desat;
-                if (ambAparells.Count > 0 && err == null) b["regions"] = ambAparells;
+                if (ambAparells.Count > 0 && algunConnectat && err == null) b["regions"] = ambAparells; else b.Remove("regions");
+                b["triaRegio"] = 2;
                 Desa(b);
-                disps = nous; llistaData = DateTime.Now; estatData = DateTime.MinValue; nuvolData = DateTime.MinValue;
+                senseResposta = fallades; disps = nous; llistaData = DateTime.Now; estatData = DateTime.MinValue; nuvolData = DateTime.MinValue;
             }
         }
         finally { lock (lk) llistant = false; }
+    }
+    static int Connectats(List<Dictionary<string, object>> l)
+    {
+        HashSet<string> h = new HashSet<string>();
+        foreach (Dictionary<string, object> d in l) if (Cert(S(d, "isOnline"))) h.Add(S(d, "did"));
+        return h.Count;
     }
     static List<Dictionary<string, object>> LlistaRegio(string reg, string compte)
     {
@@ -405,7 +422,7 @@ public static class MiHome
         string ip = S(d, "localip"), tk = S(d, "token").ToLowerInvariant();
         lock (lk)
         {
-            if (v.ip != ip || v.token != tk) { v.senseXarxaFins = DateTime.MinValue; v.nomesNuvol = false; }
+            if (v.ip != ip || v.token != tk || v.regio != S(d, "regio")) { v.senseXarxaFins = DateTime.MinValue; v.nomesNuvol = false; }
             v.did = did; v.nom = S(d, "name") == "" ? S(d, "model") : S(d, "name"); v.token = tk; v.ip = ip; v.model = S(d, "model"); v.regio = S(d, "regio");
             v.fill = Cert(S(d, "fill")) || S(d, "parent_id") != "";
             if (d.ContainsKey("isOnline")) v.nuvolOnline = Cert(S(d, "isOnline"));
@@ -690,6 +707,7 @@ public static class MiHome
                         lock (lk) foreach (Disp d in g.Value) { d.online = false; d.perXarxa = false; }
                     }
             }
+            lock (lk) foreach (Disp d in l) d.llegit = true;
             estatData = DateTime.Now;
         }
     }
@@ -807,6 +825,7 @@ public static class MiHome
                     if (disps != null) foreach (Disp d in disps)
                         {
                             Fitxa f = FitxaDe(d);
+                            if (f != null && f.props.Count == 0) continue;   // res per ensenyar ni per tocar (p. ex. el comandament del mobil)
                             l.Add(CasaServidor.Dic("id", "mi:" + d.did, "nom", d.nom, "cat", f == null ? "mi" : f.cat, "online", d.online, "icona", "", "estat", new Dictionary<string, object>(d.vals)));
                         }
                 }
@@ -856,9 +875,9 @@ public static class MiHome
                 if (dins && disps != null) foreach (Disp d in disps)
                     {
                         Fitxa f = FitxaDe(d);
-                        l.Add(CasaServidor.Dic("nom", d.nom, "model", d.model, "online", d.online, "xarxa", d.perXarxa, "sap", f != null && f.props.Count > 0));
+                        l.Add(CasaServidor.Dic("nom", d.nom, "model", d.model, "regio", d.regio, "llegit", d.llegit, "online", d.online, "xarxa", d.perXarxa, "sap", f != null && f.props.Count > 0));
                     }
-                CasaServidor.Json(res, CasaServidor.Dic("dins", dins, "caducada", caducada, "estat", loginEstat, "error", loginError, "qr", loginEstat == "espera" ? loginQr : "", "url", loginEstat == "espera" ? loginUrl : "", "aparells", l));
+                CasaServidor.Json(res, CasaServidor.Dic("dins", dins, "caducada", caducada, "estat", loginEstat, "error", loginError, "qr", loginEstat == "espera" ? loginQr : "", "url", loginEstat == "espera" ? loginUrl : "", "aparells", l, "regionsMal", senseResposta));
             }
         }
         catch (Exception e) { try { CasaServidor.Error(res, 502, e.Message); } catch { } }
