@@ -256,7 +256,7 @@ public static class Llibres
         {
             Dictionary<string, object> d = x as Dictionary<string, object>, o = new Dictionary<string, object>(); if (d == null) continue;
             o["id"] = "ol:" + S(d, "key"); o["fontNom"] = "Open Library"; o["titol"] = S(d, "title"); o["autor"] = Unit(K(d, "author_name"), ", ", 3); o["any"] = S(d, "first_publish_year");
-            if (D(d, "ratings_count") >= 3) o["nota"] = Math.Round(D(d, "ratings_average"), 1);
+            if (D(d, "ratings_count") >= 1) { o["nota"] = Math.Round(D(d, "ratings_average"), 1); o["vots"] = D(d, "ratings_count"); }
             if (S(d, "cover_i") != "") o["portada"] = "https://covers.openlibrary.org/b/id/" + S(d, "cover_i") + "-L.jpg";
             o["temes"] = Unit(K(d, "subject"), "|", 25);
             l.Add(o);
@@ -271,7 +271,7 @@ public static class Llibres
             Dictionary<string, object> e = x as Dictionary<string, object>, d = K(e, "volumeInfo") as Dictionary<string, object>, o = new Dictionary<string, object>(); if (d == null) continue;
             o["id"] = "gb:" + S(e, "id"); o["fontNom"] = "Google Books"; o["titol"] = S(d, "title") + (S(d, "subtitle") != "" ? ": " + S(d, "subtitle") : ""); o["autor"] = Unit(K(d, "authors"), ", ", 3);
             o["any"] = Regex.Match(S(d, "publishedDate"), "^\\d{4}").Value; o["resum"] = Epub.TextResum(S(d, "description")); o["idioma"] = Epub.CodiIdioma(S(d, "language"));
-            if (D(d, "ratingsCount") >= 3) o["nota"] = D(d, "averageRating");
+            if (D(d, "ratingsCount") >= 1) { o["nota"] = D(d, "averageRating"); o["vots"] = D(d, "ratingsCount"); }
             string im = S(K(d, "imageLinks") as Dictionary<string, object>, "thumbnail");
             if (im != "") o["portada"] = im.Replace("http://", "https://").Replace("&edge=curl", "");
             o["temes"] = Unit(K(d, "categories"), "|", 10);
@@ -293,7 +293,7 @@ public static class Llibres
 
     static Dictionary<string, object> BuscaUna(Llibre b, out bool error)
     {
-        error = false; Dictionary<string, object> r = new Dictionary<string, object>(), o = null, g = null;
+        bool gerr = false; error = false; Dictionary<string, object> r = new Dictionary<string, object>(), o = null, g = null;
         List<Dictionary<string, object>> l = new List<Dictionary<string, object>>();
         string aut = b.autors.Count > 0 ? b.autors[0] : "";
         try
@@ -302,7 +302,7 @@ public static class Llibres
             if (o == null) { l.Clear(); OpenLibrary(l, "title=" + Uri.EscapeDataString(Curt(b.titol)) + (aut != "" ? "&author=" + Uri.EscapeDataString(aut) : ""), 5); o = Millor(b, l, false); }
         }
         catch { error = true; }
-        if (b.resum == "" || b.portada == "" && S(o, "portada") == "" || o == null)
+        if (b.resum == "" || b.portada == "" && S(o, "portada") == "" || o == null || D(o, "nota") == 0)
         {
             l.Clear();
             try
@@ -310,11 +310,12 @@ public static class Llibres
                 if (b.isbn != "") { GoogleBooks(l, "isbn:" + b.isbn, 1); g = Millor(b, l, true); }
                 if (g == null) { l.Clear(); GoogleBooks(l, "intitle:" + Curt(b.titol) + (aut != "" ? " inauthor:" + aut : ""), 8); g = Millor(b, l, false); }
             }
-            catch { if (o == null) error = true; }
+            catch { if (o == null) error = true; else gerr = true; }
         }
         if (o != null && b.resum == "" && S(g, "resum") == "") try { o["resum"] = ResumOL(S(o, "id")); } catch { }
         foreach (Dictionary<string, object> x in new Dictionary<string, object>[] { o, g })
             if (x != null) foreach (KeyValuePair<string, object> kv in x) if (S(r, kv.Key) == "" || S(r, kv.Key) == "0") r[kv.Key] = kv.Value;
+        if (gerr) r["gerr"] = DateTime.Now.ToString("yyyyMMdd");   // Google ha dit prou: es torna a provar un altre dia
         return r;
     }
     static string ResumOL(string id)
@@ -325,6 +326,14 @@ public static class Llibres
         return Epub.TextResum(d != null ? S(d, "value") : v as string ?? "");
     }
 
+    // Les fitxes d'abans de la 4.56 no porten quants vots te la nota: es tornen a buscar un cop (les triades a ma, no)
+    static bool PerBuscar(string id) { Dictionary<string, object> w; return !webs.TryGetValue(id, out w) || S(w, "ok") != "1" && w.Count > 0 && (S(w, "v") != "2" || S(w, "gerr") != "" && S(w, "gerr") != DateTime.Now.ToString("yyyyMMdd")); }
+    // Per ordenar per qualitat: una nota amb pocs vots s'acosta a la mitjana (un 5 d'una sola persona no passa davant d'un 4,3 de mil)
+    static double Punt(Dictionary<string, object> e)
+    {
+        double n = D(e, "nota"), v = D(e, "vots"); if (n == 0) return 0;
+        return e.ContainsKey("notaMeva") ? n : (n * Math.Max(1, v) + 3.6 * 10) / (Math.Max(1, v) + 10);
+    }
     static void BuscaFitxes()
     {
         if (!Media.Internet() || Interlocked.CompareExchange(ref buscant, 1, 0) != 0) return;
@@ -333,7 +342,7 @@ public static class Llibres
             try
             {
                 List<Llibre> falten = new List<Llibre>(); int n = 0, errors = 0;
-                lock (lk) foreach (Llibre b in index.Values) if (!webs.ContainsKey(b.id) && (b.nota == 0 || b.resum == "" || b.portada == "" || b.any == "" || b.genere.Count == 0)) falten.Add(b);
+                lock (lk) foreach (Llibre b in index.Values) if (PerBuscar(b.id) && (b.nota == 0 || b.resum == "" || b.portada == "" || b.any == "" || b.genere.Count == 0)) falten.Add(b);
                 foreach (Llibre b in falten)
                 {
                     estat = "Buscant fitxes: " + (++n) + " de " + falten.Count;
@@ -341,7 +350,17 @@ public static class Llibres
                     // sense xarxa (o el lloc diu prou) no es dona per buscat: es torna a provar mes tard
                     if (err && r.Count == 0) { if (++errors >= 5) break; Thread.Sleep(5000); continue; }
                     errors = 0;
-                    lock (lk) { if (!webs.ContainsKey(b.id)) webs[b.id] = r; if (n % 10 == 0) Desa("web", webs); }
+                    r["v"] = 2;
+                    lock (lk)
+                    {
+                        if (PerBuscar(b.id))
+                        {
+                            // el que ja se sabia no es perd si ara no surt
+                            Dictionary<string, object> vell; if (webs.TryGetValue(b.id, out vell)) foreach (KeyValuePair<string, object> kv in vell) if (kv.Key != "gerr" && kv.Key != "vots" && S(r, kv.Key) == "") r[kv.Key] = kv.Value;
+                            webs[b.id] = r;
+                        }
+                    }
+                    lock (lk) { if (n % 10 == 0) Desa("web", webs); }
                     Thread.Sleep(600);
                 }
                 lock (lk) Desa("web", webs);
@@ -362,7 +381,8 @@ public static class Llibres
         e["any"] = (ma || b.any == "") && S(w, "any") != "" ? S(w, "any") : b.any;
         if (b.serie != "") { e["serie"] = b.serie; e["num"] = b.num; }
         string idm = b.idioma != "" ? b.idioma : ma ? S(w, "idioma") : ""; if (idm != "") e["idioma"] = idm;
-        if (b.nota > 0) { e["nota"] = b.nota; e["notaMeva"] = true; } else if (D(w, "nota") > 0) e["nota"] = D(w, "nota");
+        if (b.nota > 0) { e["nota"] = b.nota; e["notaMeva"] = true; } else if (D(w, "nota") > 0) { e["nota"] = D(w, "nota"); if (D(w, "vots") > 0) e["vots"] = D(w, "vots"); }
+        if (e.ContainsKey("nota")) e["punt"] = Math.Round(Punt(e), 3);
         e["genere"] = b.genere.Count > 0 && !ma ? b.genere : Generes(new List<string>(S(w, "temes").Split(new char[] { '|' }, StringSplitOptions.RemoveEmptyEntries)), false);
         e["t"] = b.t; e["drm"] = b.drm;
         List<string> ex = new List<string>(); foreach (FitxerLlibre f in b.fitxers) if (!ex.Contains(f.ext)) ex.Add(f.ext);
@@ -650,6 +670,8 @@ public static class Llibres
         { "idiomes", new string[] { "Idioma", "Idioma", "Language", "Idioma", "Langue" } }, { "baixa", new string[] { "Baixa", "Bajar", "Get", "Baixar", "Obtenir" } },
         { "baixaK", new string[] { "Baixa al Kobo", "Descargar en el Kobo", "Download to Kobo", "Transferir para o Kobo", "T\u00e9l\u00e9charger sur la Kobo" } },
         { "baixaL", new string[] { "Baixa el llibre", "Descargar el libro", "Download the book", "Transferir o livro", "T\u00e9l\u00e9charger le livre" } },
+        { "millors", new string[] { "Millors", "Mejores", "Best", "Melhores", "Meilleurs" } }, { "ordena", new string[] { "Ordena:", "Ordenar:", "Sort:", "Ordenar:", "Trier :" } }, { "otitol", new string[] { "T\u00edtol", "T\u00edtulo", "Title", "T\u00edtulo", "Titre" } },
+        { "vots", new string[] { "{0} vots", "{0} votos", "{0} votes", "{0} votos", "{0} votes" } }, { "lletra", new string[] { "Mida", "Tama\u00f1o", "Size", "Tamanho", "Taille" } },
         { "tornar", new string[] { "Tornar", "Volver", "Back", "Voltar", "Retour" } }, { "seguent", new string[] { "Seg\u00fcent", "Siguiente", "Next", "Seguinte", "Suivant" } },
         { "anterior", new string[] { "Anterior", "Anterior", "Previous", "Anterior", "Pr\u00e9c\u00e9dent" } }, { "de", new string[] { "{0} de {1}", "{0} de {1}", "{0} of {1}", "{0} de {1}", "{0} sur {1}" } },
         { "idioma", new string[] { "Idioma", "Idioma", "Language", "Idioma", "Langue" } }, { "any", new string[] { "Any", "A\u00f1o", "Year", "Ano", "Ann\u00e9e" } }, { "nota", new string[] { "Nota", "Nota", "Rating", "Nota", "Note" } },
@@ -668,8 +690,18 @@ public static class Llibres
         if (Array.IndexOf(Lls, l) < 0) return;
         if (llPag == null) llPag = S(Llegeix<Dictionary<string, object>>("ajustos"), "llengua");
         if (llPag == l || llPag != "" && !forca) return;
-        llPag = l; Desa("ajustos", CasaServidor.Dic("llengua", l));
+        llPag = l; DesaAjust("llengua", l);
     }
+    static void DesaAjust(string k, object v) { lock (lk) { Dictionary<string, object> a = Llegeix<Dictionary<string, object>>("ajustos"); a[k] = v; Desa("ajustos", a); } }
+    // Mida de la lletra de /books, en % de l'amplada de la pantalla (A- i A+ a peu de pagina)
+    static double mida = 0;
+    static double Mida()
+    {
+        if (mida == 0) { mida = D(Llegeix<Dictionary<string, object>>("ajustos"), "mida"); if (mida < 2 || mida > 4) mida = 2.8; }
+        return mida;
+    }
+    // Quantes files hi caben sense desplacar-se: la part util de la pantalla d'un Kobo fa unes 1,18 vegades l'amplada
+    static int Files(double alt) { return Math.Max(3, (int)((118 / Mida() - 10.9) / alt)); }
     // La llengua triada a peu de pagina (o la de l'app); si no, la del navegador
     static int Llengua(HttpListenerContext ctx)
     {
@@ -693,7 +725,7 @@ public static class Llibres
     static bool EsLector(string ua) { return EsKobo(ua) || Regex.IsMatch(ua, "Kindle|tolino|PocketBook|Nook|BOOX", RegexOptions.IgnoreCase); }
 
     // Mides en vw (via rem): quadra a qualsevol pantalla, digui la resolucio que digui el lector
-    const string Css = "*{-webkit-box-sizing:border-box;box-sizing:border-box}html{font-size:18px;font-size:3.5vw}body{margin:0;padding:.8rem 1.1rem;background:#fff;color:#000;font-family:Georgia,serif;font-size:1rem;line-height:1.3}" +
+    const string Css = "*{-webkit-box-sizing:border-box;box-sizing:border-box}html{font-size:@vw}body{margin:0;padding:.8rem 1.1rem;background:#fff;color:#000;font-family:Georgia,serif;font-size:1rem;line-height:1.3}" +
         "a{color:#000;text-decoration:none}table{width:100%;border-collapse:collapse;table-layout:fixed}td{padding:0;vertical-align:middle}h1{font-size:1.6rem;line-height:1.15;margin:0}form{margin:0}" +
         ".q{width:100%;border:2px solid #000;border-radius:.3rem;padding:.55rem .6rem;font-family:Arial,sans-serif;font-size:1rem;background:#fff;color:#000;-webkit-appearance:none;margin:0}" +
         ".b{display:block;width:100%;text-align:center;border:2px solid #000;border-radius:.3rem;padding:.55rem .2rem;font-family:Arial,sans-serif;font-weight:bold;font-size:.95rem;line-height:1.3;background:#fff;color:#000;-webkit-appearance:none;margin:0;white-space:nowrap;overflow:hidden}" +
@@ -701,7 +733,7 @@ public static class Llibres
         ".c{overflow:hidden;border:1px solid #000;background:#fff;text-align:center}.c img{display:block;width:100%;height:100%}.c b{display:block;padding:.3rem .15rem;font-size:.5rem;line-height:1.2}" +
         ".t{font-size:1.1rem;line-height:1.15;font-weight:bold;max-height:2.3em;overflow:hidden}.u{max-height:1.3em;overflow:hidden}.m{font-family:Arial,sans-serif;font-size:.82rem;line-height:1.3;margin-top:.1rem;max-height:1.3em;overflow:hidden}" +
         ".l td{border-top:1px solid #000;height:2.55rem}.l a{display:block;padding:.6rem 0;max-height:2.55rem;overflow:hidden}.n{text-align:right;font-family:Arial,sans-serif;width:4rem}.pg{border-top:2px solid #000}.pg td{padding-top:.6rem;text-align:center;font-family:Arial,sans-serif}" +
-        ".peu{font-family:Arial,sans-serif;font-size:.8rem;text-align:center;margin-top:1rem}.peu a{padding:.3rem .5rem;text-decoration:underline}";
+        ".peu{font-family:Arial,sans-serif;font-size:.8rem;text-align:center;margin-top:.7rem}.o{margin:.1rem 0 .4rem}.o td{height:1.9rem}.o .n{width:15rem;font-size:.95rem}.o a{text-decoration:underline;padding:.3rem 0}.o .u{font-size:1.1rem}.peu a{padding:.3rem .6rem;text-decoration:underline}";
 
     static string Coberta(Dictionary<string, object> e, int m, string estil)
     {
@@ -710,7 +742,7 @@ public static class Llibres
     }
     static void Pagina(HttpListenerContext ctx, int ll, string titol, string cos, string cap)
     {
-        CasaServidor.Text(ctx.Response, "<!DOCTYPE html>\n<html lang=\"" + Lls[ll] + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + H(titol) + "</title>" + cap + "<style>" + Css + "</style></head><body>" + cos + "</body></html>", "text/html; charset=utf-8");
+        CasaServidor.Text(ctx.Response, "<!DOCTYPE html>\n<html lang=\"" + Lls[ll] + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + H(titol) + "</title>" + cap + "<style>" + Css.Replace("@", Mida().ToString("0.0#", CultureInfo.InvariantCulture)) + "</style></head><body>" + cos + "</body></html>", "text/html; charset=utf-8");
     }
     // Quin format conve a aquest lector i com se'n diu
     static string FormatPer(Llibre b, string ua)
@@ -728,6 +760,7 @@ public static class Llibres
         // Els aparells amb un navegador normal van a l'app; la pagina lleugera la poden demanar amb /books?v=recents
         if (cami == "" && q.Count == 0 && !EsLector(ua)) { res.StatusCode = 302; res.AddHeader("Location", "/#llibres"); res.ContentLength64 = 0; return; }
         if (CasaServidor.Q(q, "l") != "") RecordaLlengua(CasaServidor.Q(q, "l"), true);
+        string canvi = CasaServidor.Q(q, "z"); if (canvi == "mes" || canvi == "menys") { mida = Math.Max(2.2, Math.Min(4, Math.Round(Mida() + (canvi == "mes" ? 0.3 : -0.3), 1))); DesaAjust("mida", mida); }
         int ll = Llengua(ctx); Func<string, string> t = delegate (string k) { return TX[k][ll]; };
         if (cami.StartsWith("prova")) { Prova(cami, ctx); return; }
         if (Arrel() == null) { Pagina(ctx, ll, t("llibres"), "<h1>" + t("llibres") + "</h1><p>" + H(t("sense")) + "</p>", ""); return; }
@@ -793,7 +826,7 @@ public static class Llibres
         List<string> d = new List<string>();
         if (S(e, "serie") != "") d.Add(t("serie") + ": " + S(e, "serie") + (b.num > 0 ? " " + b.num.ToString("0.##", CultureInfo.InvariantCulture) : ""));
         if (S(e, "idioma") != "") d.Add(t("idioma") + ": " + NomIdioma(S(e, "idioma"))); if (S(e, "any") != "") d.Add(t("any") + ": " + S(e, "any"));
-        if (D(e, "nota") > 0) d.Add(t("nota") + ": " + D(e, "nota").ToString("0.#", ll == 2 ? CultureInfo.InvariantCulture : new CultureInfo("es-ES")) + " / 5");
+        if (D(e, "nota") > 0) d.Add(t("nota") + ": " + D(e, "nota").ToString("0.#", ll == 2 ? CultureInfo.InvariantCulture : new CultureInfo("es-ES")) + " / 5" + (D(e, "vots") > 0 ? " (" + string.Format(t("vots"), D(e, "vots")) + ")" : ""));
         foreach (string x in d) s.Append(H(x)).Append("<br>");
         s.Append("</div></td></tr></table>");
         if (llest) s.Append("<p style=\"text-align:center;margin:.4rem\">").Append(H(t("llest"))).Append("</p>");
@@ -818,18 +851,24 @@ public static class Llibres
         if (!int.TryParse(CasaServidor.Q(q, "n"), out pag) || pag < 1) pag = 1;
         List<Dictionary<string, object>> l = new List<Dictionary<string, object>>(); Dictionary<string, Llibre> per = new Dictionary<string, Llibre>();
         lock (lk) { Carrega(); foreach (Llibre b in index.Values) { l.Add(Element(b, false)); per[b.id] = b; } }
-        string pest = v == "autors" || a != "" ? "autors" : v == "series" || sr != "" ? "series" : v == "idiomes" || idm != "" ? "idiomes" : txt != "" ? "" : "recents", ua = ctx.Request.UserAgent ?? "";
-        StringBuilder s = new StringBuilder("<form action=\"/books\" method=\"get\"><table><tr><td style=\"width:6.6rem\"><h1>" + H(t("llibres")) + "</h1></td><td style=\"padding-right:.4rem\"><input class=\"q\" type=\"text\" name=\"q\" value=\"" + H(txt) + "\" placeholder=\"" + H(t("hint")) + "\"></td><td style=\"width:5.6rem\"><input type=\"submit\" class=\"b\" value=\"" + H(t("cerca")) + "\"></td></tr></table></form><table class=\"tabs\"><tr>");
-        string[] ps = { "recents", "autors", "series", "idiomes" };
-        for (int i = 0; i < 4; i++) s.Append("<td").Append(i == 3 ? " style=\"padding:0\"" : "").Append("><a class=\"b").Append(ps[i] == pest ? " p" : "").Append("\" href=\"/books?v=").Append(ps[i]).Append("\">").Append(H(t(ps[i]))).Append("</a></td>");
+        string ord = CasaServidor.Q(q, "o"); if (ord != "v") ord = "";
+        string pest = v == "millors" ? "millors" : v == "cerca" ? "" : v == "autors" || a != "" ? "autors" : v == "series" || sr != "" ? "series" : v == "idiomes" || idm != "" ? "idiomes" : txt != "" ? "" : "recents", ua = ctx.Request.UserAgent ?? "";
+        StringBuilder s = new StringBuilder("<table><tr><td><h1>" + H(t("llibres")) + "</h1></td><td style=\"width:9rem\"><a class=\"b" + (v == "cerca" || txt != "" ? " p" : "") + "\" href=\"/books?v=cerca\">" + H(t("cerca")) + "</a></td></tr></table><table class=\"tabs\"><tr>");
+        string[] ps = { "recents", "millors", "autors", "series", "idiomes" };
+        for (int i = 0; i < ps.Length; i++) s.Append("<td").Append(i == ps.Length - 1 ? " style=\"padding:0\"" : "").Append("><a class=\"b").Append(ps[i] == pest ? " p" : "").Append("\" href=\"/books?v=").Append(ps[i]).Append("\">").Append(H(t(ps[i]))).Append("</a></td>");
         s.Append("</tr></table>");
-        string mes = v != "" ? "v=" + U(v) : txt != "" ? "q=" + U(txt) : a != "" ? "a=" + U(a) : sr != "" ? "s=" + U(sr) : idm != "" ? "i=" + U(idm) : "v=recents"; int per1, tot;
+        if (v == "cerca")
+        {
+            s.Append("<form action=\"/books\" method=\"get\" style=\"margin-top:1rem\"><input class=\"q\" type=\"text\" name=\"q\" placeholder=\"").Append(H(t("hint"))).Append("\"><input type=\"submit\" class=\"b p\" style=\"margin-top:.6rem\" value=\"").Append(H(t("cerca"))).Append("\"></form>");
+            Pagina(ctx, ll, t("cerca"), s.ToString(), ""); return;
+        }
+        string mes = v != "" ? "v=" + U(v) : txt != "" ? "q=" + U(txt) : a != "" ? "a=" + U(a) : sr != "" ? "s=" + U(sr) : idm != "" ? "i=" + U(idm) : "v=recents", base1 = mes; int per1, tot; if (ord != "") mes += "&amp;o=" + ord;
         if (v == "autors" || v == "series" || v == "idiomes")
         {
             SortedDictionary<string, int> g = new SortedDictionary<string, int>(StringComparer.Create(new CultureInfo("ca-ES"), true));
             foreach (Dictionary<string, object> e in l)
                 foreach (string k0 in v == "autors" ? S(e, "autor").Split(new string[] { ", " }, StringSplitOptions.None) : new string[] { S(e, v == "series" ? "serie" : "idioma") }) { string k = k0; if (k == "") continue; int c; g.TryGetValue(k, out c); g[k] = c + 1; }
-            per1 = 9; tot = (g.Count + per1 - 1) / per1; pag = Math.Min(pag, Math.Max(1, tot)); int n = 0;
+            per1 = Files(2.55); tot = (g.Count + per1 - 1) / per1; pag = Math.Min(pag, Math.Max(1, tot)); int n = 0;
             s.Append("<table class=\"l\">");
             foreach (KeyValuePair<string, int> kv in g) { if (n / per1 == pag - 1) s.Append("<tr><td><a href=\"/books?").Append(v == "autors" ? "a" : v == "series" ? "s" : "i").Append('=').Append(U(kv.Key)).Append("\">").Append(H(v == "idiomes" ? NomIdioma(kv.Key) : kv.Key)).Append("</a></td><td class=\"n\">").Append(kv.Value).Append("</td></tr>"); n++; }
             s.Append("</table>"); if (g.Count == 0) s.Append("<p>").Append(H(t("cap"))).Append("</p>");
@@ -845,17 +884,20 @@ public static class Llibres
             });
             l.Sort(delegate (Dictionary<string, object> x, Dictionary<string, object> y)
             {
-                if (sr != "") return D(x, "num").CompareTo(D(y, "num"));
+                if (pest == "millors" || ord == "v") { int c = Punt(y).CompareTo(Punt(x)); if (c != 0) return c; }
+                else if (sr != "") return D(x, "num").CompareTo(D(y, "num"));
                 if (pest == "recents") return D(y, "t").CompareTo(D(x, "t"));
                 return string.Compare(S(x, "titol"), S(y, "titol"), StringComparison.CurrentCultureIgnoreCase);
             });
-            if (a != "" || sr != "" || idm != "") s.Append("<div class=\"u\" style=\"font-size:1.1rem;margin:.1rem 0 .3rem\">").Append(H(idm != "" ? NomIdioma(idm) : a + sr)).Append("</div>");
-            per1 = 5; tot = (l.Count + per1 - 1) / per1; pag = Math.Min(pag, Math.Max(1, tot));
+            if (pest != "recents" && pest != "millors")
+                s.Append("<table class=\"o\"><tr><td><div class=\"u\">").Append(H(idm != "" ? NomIdioma(idm) : txt != "" ? "\u00ab" + txt + "\u00bb" : a + sr)).Append("</div></td><td class=\"n\">").Append(H(t("ordena"))).Append(' ')
+                    .Append(ord == "" ? "<b>" + H(t(sr != "" ? "serie" : "otitol")) + "</b>" : "<a href=\"/books?" + base1 + "\">" + H(t(sr != "" ? "serie" : "otitol")) + "</a>").Append(" \u00b7 ").Append(ord == "v" ? "<b>" + H(t("nota")) + "</b>" : "<a href=\"/books?" + base1 + "&amp;o=v\">" + H(t("nota")) + "</a>").Append("</td></tr></table>");
+            per1 = Files(4.95); tot = (l.Count + per1 - 1) / per1; pag = Math.Min(pag, Math.Max(1, tot));
             s.Append("<table>");
             for (int i = (pag - 1) * per1; i < Math.Min(l.Count, pag * per1); i++)
             {
                 Dictionary<string, object> e = l[i]; Llibre b = per[(string)e["id"]]; string fit = "/books/b/" + b.id, sub = S(e, "idioma") != "" ? NomIdioma(S(e, "idioma")) : ""; if (S(e, "any") != "") sub += (sub != "" ? " \u00b7 " : "") + S(e, "any");
-                s.Append("<tr class=\"r\"><td style=\"width:3.9rem\"><a href=\"").Append(fit).Append("\">").Append(Coberta(e, 260, "")).Append("</a></td><td style=\"padding-right:.4rem\"><a href=\"").Append(fit).Append("\"><div class=\"t\">").Append(H(S(e, "titol"))).Append("</div><div class=\"u\">").Append(H(S(e, "autor"))).Append("</div><div class=\"m\">").Append(H(sub))
+                s.Append("<tr class=\"r\"><td style=\"width:3.9rem\"><a href=\"").Append(fit).Append("\">").Append(Coberta(e, 260, "")).Append("</a></td><td style=\"padding-right:.4rem\"><a href=\"").Append(fit).Append("\"><div class=\"t\">").Append(H(S(e, "titol"))).Append("</div><div class=\"u\">").Append(H(S(e, "autor"))).Append("</div><div class=\"m\">").Append(D(e, "nota") > 0 ? "<b>" + D(e, "nota").ToString("0.0", ll == 2 ? CultureInfo.InvariantCulture : new CultureInfo("es-ES")) + " / 5</b>" + (sub != "" ? " \u00b7 " : "") : "").Append(H(sub))
                     .Append("</div></a></td><td style=\"width:6.2rem\"><a class=\"b p\" href=\"").Append(H(Adreca(b, FormatPer(b, ua)))).Append("\">").Append(H(t("baixa"))).Append("</a></td></tr>");
             }
             s.Append("</table>"); if (l.Count == 0) s.Append("<p>").Append(H(estat != "" ? estat : t("cap"))).Append("</p>");
@@ -863,7 +905,7 @@ public static class Llibres
         if (tot > 1)
             s.Append("<table class=\"pg\"><tr><td style=\"width:32%\">").Append(pag > 1 ? "<a class=\"b\" href=\"/books?" + mes + "&amp;n=" + (pag - 1) + "\">" + H(t("anterior")) + "</a>" : "").Append("</td><td>").Append(H(string.Format(t("de"), pag, tot))).Append("</td><td style=\"width:32%\">")
                 .Append(pag < tot ? "<a class=\"b\" href=\"/books?" + mes + "&amp;n=" + (pag + 1) + "\">" + H(t("seguent")) + "</a>" : "").Append("</td></tr></table>");
-        s.Append("<div class=\"peu\">"); for (int i = 0; i < Lls.Length; i++) s.Append(i == ll ? "<b>" + LlsNom[i] + "</b> " : "<a href=\"/books?v=recents&amp;l=" + Lls[i] + "\">" + LlsNom[i] + "</a> ");
+        s.Append("<div class=\"peu\">").Append(H(t("lletra"))).Append(" <a href=\"/books?").Append(mes).Append("&amp;z=menys\">A\u2212</a><a href=\"/books?").Append(mes).Append("&amp;z=mes\">A+</a></div><div class=\"peu\">"); for (int i = 0; i < Lls.Length; i++) s.Append(i == ll ? "<b>" + LlsNom[i] + "</b> " : "<a href=\"/books?v=recents&amp;l=" + Lls[i] + "\">" + LlsNom[i] + "</a> ");
         Pagina(ctx, ll, t("llibres"), s.Append("</div>").ToString(), "");
     }
 }

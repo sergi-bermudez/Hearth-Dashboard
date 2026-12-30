@@ -51,6 +51,7 @@
 .it .im{border-radius:6px}
 .it .au{color:#8d95a1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nota{color:#ffcf5c}
+.ordre{margin:4px 0 10px;color:#8d95a1;font-size:14px}.ordre .xip{margin-left:6px}
 /* ---- fitxa i tria ---- */
 #fitxa,#tria,#lector{position:absolute;top:0;left:0;right:0;bottom:0;background:#0e1116;z-index:40;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #fitxa{padding:12px 28px 60px}
@@ -133,7 +134,7 @@
 dinsCasa('llibres');
 var PEST = [['inici', 'Inici'], ['tots', 'Tots'], ['autors', 'Autors'], ['series', 'Sèries'], ['generes', 'Gèneres'], ['idiomes', 'Idioma'], ['revisa', 'Per revisar']];
 var IDM = { ca: 'Català', es: 'Español', en: 'English', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano', gl: 'Galego', eu: 'Euskara', oc: 'Occitan', nl: 'Nederlands', la: 'Latina' };
-var P = { pest: ls('llibres.pest') || 'inici', l: [], per: {}, filtre: null, q: '', t: null };
+var P = { pest: ls('llibres.pest') || 'inici', l: [], per: {}, filtre: null, q: '', t: null, ordre: ls('llibres.ordre') || 'titol' };
 function nomIdioma(c) { return IDM[c] || c || T('Altres'); }
 function num1(n) { return String(Math.round(n * 10) / 10).replace('.', LANG == 'en' ? '.' : ','); }
 function portada(e, m) { return e.pv ? api('llibres/portada', { id: e.id, m: m || 400, v: e.pv }) : ''; }
@@ -165,7 +166,7 @@ function targeta(e) {
   return '<div class="it" onclick="fitxa(' + js(e.id) + ')"><div class="im"' + (u ? ' data-bg="' + esc(u) + '"' : '') + '><div class="lletra"><small>' + esc(e.titol) + '</small></div>' +
     (e.dubte ? '<span class="rev">' + T('Revisa') + '</span>' : '') + (!e.llegible ? '<span class="etiq">' + (e.drm ? 'DRM' : esc(e.ext[0].toUpperCase())) + '</span>' : '') +
     (e.pos ? '<div class="prog"><div style="width:' + Math.max(2, Math.round(100 * e.pos.pc)) + '%"></div></div>' : '') +
-    '</div><div class="nm">' + esc(e.titol) + '</div><div class="au">' + esc(e.autor) + '</div></div>';
+    '</div><div class="nm">' + esc(e.titol) + '</div><div class="au">' + (e.nota ? '<span class="nota">★ ' + num1(e.nota) + '</span> ' : '') + esc(e.autor) + '</div></div>';
 }
 function graella(l) { var h = ''; for (var i = 0; i < l.length; i++) h += targeta(l[i]); return h; }
 function fila(nom, l, mes) {
@@ -175,13 +176,23 @@ function fila(nom, l, mes) {
 var MT = null;
 function mandrosAviat() { if (MT) return; MT = setTimeout(function () { MT = null; mandros(); }, 150); }
 function perTitol(a, b) { return natural(a.titol, b.titol); }
+/* per valoració: compta la nota i quanta gent l'ha votada; els que no en tenen, al final */
+var ORDRES = [['titol', 'Títol'], ['nota', 'Valoració'], ['nou', 'Recents'], ['any', 'Any']];
+function ordena(l) {
+  return l.sort(function (a, b) {
+    var r = P.ordre == 'nota' ? (b.punt || 0) - (a.punt || 0) : P.ordre == 'nou' ? b.t - a.t : P.ordre == 'any' ? (+b.any || 0) - (+a.any || 0) : 0;
+    return r || perTitol(a, b);
+  });
+}
+function triaOrdre(o) { P.ordre = o; ls('llibres.ordre', o); pinta(); }
+function xipsOrdre() { var h = '<div class="ordre">' + T('Ordena:'); for (var i = 0; i < ORDRES.length; i++) h += '<span class="xip' + (ORDRES[i][0] == P.ordre ? ' on' : '') + '" onclick="triaOrdre(\'' + ORDRES[i][0] + '\')">' + T(ORDRES[i][1]) + '</span>'; return h + '</div>'; }
 function claus(e) { return P.pest == 'autors' ? (e.autor ? e.autor.split(', ') : [T('Altres')]) : P.pest == 'series' ? (e.serie ? [e.serie] : []) : P.pest == 'idiomes' ? [nomIdioma(e.idioma)] : e.genere.length ? e.genere.map(T) : [T('Altres')]; }
 function pinta() {
   $('filtre').innerHTML = ''; $('gra').innerHTML = ''; $('vista').innerHTML = '';
   if (P.pest == 'inici') { pintaInici(); return; }
   var l = P.l.slice(), i, k, h = '';
   if (P.pest == 'revisa') l = perRevisar();
-  l.sort(perTitol);
+  ordena(l);
   if (P.q) l = l.filter(function (e) { return pla(e.titol + ' ' + e.autor + ' ' + (e.serie || '')).indexOf(P.q) >= 0; });
   if (P.pest == 'autors' || P.pest == 'series' || P.pest == 'generes' || P.pest == 'idiomes') {
     var g = {}, noms = [];
@@ -198,6 +209,7 @@ function pinta() {
     l = P.filtre ? g['_' + P.filtre] : [];
     if (P.pest == 'series') l.sort(function (a, b) { return (a.num || 0) - (b.num || 0); });
   }
+  if (P.pest != 'series' && P.pest != 'revisa') $('filtre').innerHTML += xipsOrdre();
   $('gra').innerHTML = graella(l) || '<div class="gris" style="margin:8px">' + (P.q ? T('No n\'he trobat cap.') : T('Aquí no hi ha cap llibre.')) + '</div>';
   setTimeout(mandros, 30);
 }
@@ -206,7 +218,7 @@ function pintaInici() {
   cont.sort(function (a, b) { return b.pos.ts - a.pos.ts; });
   h += fila(T('Continuar llegint'), cont);
   h += fila(T('Afegits fa poc'), l.slice().sort(function (a, b) { return b.t - a.t; }), "triaPest('tots')");
-  h += fila(T('Els més ben valorats'), l.filter(function (e) { return e.nota >= 4; }).sort(function (a, b) { return b.nota - a.nota; }));
+  h += fila(T('Els més ben valorats'), l.filter(function (e) { return e.punt >= 3.8; }).sort(function (a, b) { return b.punt - a.punt; }), "P.ordre=\'nota\';triaPest(\'tots\')");
   var g = {}, noms = [];
   for (i = 0; i < l.length; i++) for (k = 0; k < l[i].genere.length; k++) { var n = l[i].genere[k]; if (!g['_' + n]) { g['_' + n] = []; noms.push(n); } g['_' + n].push(l[i]); }
   noms.sort(function (a, b) { return g['_' + b].length - g['_' + a].length; });
@@ -231,7 +243,7 @@ function pintaFitxa(d) {
   var au = d.autor ? d.autor.split(', ') : [];
   for (i = 0; i < au.length; i++) h += (i ? ', ' : '') + '<span onclick="tancaFitxa();triaPest(\'autors\',' + js(au[i]) + ')">' + esc(au[i]) + '</span>';
   h += '</div><div class="fx-d">';
-  if (d.nota) h += '<span class="nota">★ ' + num1(d.nota) + '</span>';
+  if (d.nota) h += '<span class="nota">★ ' + num1(d.nota) + '</span>' + (d.vots ? '<span class="gris">' + Tf('{1} vots', d.vots) + '</span>' : d.notaMeva ? '<span class="gris">' + T('la teva nota') + '</span>' : '');
   if (d.any) h += '<span>' + esc(d.any) + '</span>';
   if (d.idioma) h += '<span>' + esc(nomIdioma(d.idioma)) + '</span>';
   if (d.genere && d.genere.length) h += '<span>' + esc(d.genere.map(T).join(' · ')) + '</span>';
