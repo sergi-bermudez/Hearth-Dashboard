@@ -69,6 +69,8 @@ html.sense-flex .ef-fl div{display:inline-block;width:32%}
 #det .fl .k{-webkit-flex:1;flex:1;color:#aeb5bf}
 #det .fl .v{text-align:right;max-width:60%;word-break:break-all;margin-left:8px}
 #det .fl button{margin-left:6px;padding:7px 12px;font-size:13px}
+#det .fl .cols i{display:inline-block;width:30px;height:30px;border-radius:50%;margin-left:7px;vertical-align:middle;cursor:pointer;border:3px solid transparent}
+#det .fl .cols i.si{border-color:#fff}
 #det .fl button.si{background:#ffab3d;color:#111}
 #det .fl input[type=range]{width:150px;margin-left:8px;-webkit-appearance:none;height:28px;background:transparent}
 #det input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(128,128,128,.35)}
@@ -188,7 +190,7 @@ var ICA = {
 };
 var GRUPS_CAT = [['llum', 'Llums', ['dj', 'dd', 'fwd', 'tgq', 'xdd', 'dc', 'tyndj', 'gyd']], ['endoll', 'Endolls i interruptors', ['cz', 'pc', 'kg', 'tdq', 'dlq', 'qjdcz']], ['persiana', 'Persianes i cortines', ['cl', 'clkg', 'mc']], ['clima', 'Clima', ['wk', 'kt', 'qn', 'rs', 'fs', 'kj', 'cs', 'wkf']], ['sensor', 'Sensors', ['wsdcg', 'mcs', 'pir', 'ywbj', 'rqbj', 'sj', 'co2bj', 'pm2.5', 'hjjcy', 'ldcg']]];
 var INTERRUPTORS = ['switch_led', 'switch', 'switch_1', 'switch_2', 'switch_3', 'switch_4', 'switch_usb1', 'led_switch'];
-var CA = { l: [], fav: [], ordre: [], dis: null, edita: false, t: null, ocupat: 0, sp: {}, det: null, graf: null, punts: null, mides: {}, hist: {} };
+var CA = { l: [], tu: [], mi: [], tm: null, fav: [], ordre: [], dis: null, edita: false, t: null, ocupat: 0, sp: {}, det: null, graf: null, punts: null, mides: {}, hist: {} };
 
 function tipus(d) {
   for (var i = 0; i < GRUPS_CAT.length; i++) if (GRUPS_CAT[i][2].indexOf(d.cat) >= 0) return GRUPS_CAT[i][0];
@@ -206,7 +208,7 @@ var NOMS = {
   battery_percentage: 'Bateria', va_battery: 'Bateria', battery_state: 'Bateria', battery_value: 'Bateria',
   temp_unit_convert: 'Unitat', maxtemp_set: 'Alarma temp. màxima', minitemp_set: 'Alarma temp. mínima', maxhum_set: 'Alarma humitat màxima', minihum_set: 'Alarma humitat mínima',
   temp_alarm: 'Alarma temperatura', hum_alarm: 'Alarma humitat', temp_sensitivity: 'Sensibilitat temperatura', hum_sensitivity: 'Sensibilitat humitat',
-  bright_value: 'Brillantor', bright_value_v2: 'Brillantor', temp_value: 'Temperatura de color', temp_value_v2: 'Temperatura de color', colour_data: 'Color', colour_data_v2: 'Color',
+  bright_value: 'Brillantor', bright_value_v2: 'Brillantor', temp_value: 'Temperatura de color', temp_value_v2: 'Temperatura de color', colour_data: 'Color', colour_data_v2: 'Color', colour_rgb: 'Color',
   work_mode: 'Mode', mode: 'Mode', countdown: 'Temporitzador', countdown_1: 'Temporitzador', cur_power: 'Potència', cur_voltage: 'Voltatge', cur_current: 'Corrent', add_ele: 'Consum',
   doorcontact_state: 'Porta', pir: 'Moviment', percent_control: 'Posició', percent_state: 'Posició', control: 'Control', co2_value: 'CO₂', pm25_value: 'PM2.5', voc_value: 'COV',
   bright_state: 'Llum ambient', relay_status: 'En tornar el corrent', light_mode: 'Indicador', child_lock: 'Bloqueig infantil', fan_speed: 'Ventilador', fan_speed_enum: 'Ventilador',
@@ -303,14 +305,28 @@ function carregaSpecs() {
   for (var i = 0; i < CA.l.length; i++) (function (d) {
     if (CA.sp[d.id] || CA.sp['_' + d.id]) return;
     CA.sp['_' + d.id] = 1;
-    getJson(api('tuya/especificacions', { id: d.id }), function (r) { CA.sp[d.id] = r || {}; pinta(); if (CA.det == d.id) pintaDet(); }, function () { });
+    getJson(api(apiDe(d.id) + 'especificacions', { id: d.id }), function (r) { CA.sp[d.id] = r || {}; pinta(); if (CA.det == d.id) pintaDet(); }, function () { });
   })(CA.l[i]);
+}
+/* Els aparells venen de dos llocs: Tuya i Mi Home (id amb el prefix «mi:»). Cadascun es llegeix pel seu compte: si un falla, l'altre continua. */
+function apiDe(id) { return String(id).indexOf('mi:') === 0 ? 'mihome/' : 'tuya/'; }
+function junta() { CA.l = CA.tu.concat(CA.mi); }
+function carregaMi(fresc) {
+  clearTimeout(CA.tm);
+  if (Date.now() - CA.ocupat < 3000) { CA.tm = setTimeout(carregaMi, 3000); return; }
+  getJson(api('mihome/dispositius', fresc ? { fresc: 1 } : {}), function (r) {
+    var hi = CA.mi.length || (r && r.configurat);
+    CA.mi = (r && r.l) || []; CA.errMi = (r && r.error) || null;
+    junta();
+    if (hi) { if (!CA.edita) pinta(); carregaSpecs(); if (CA.det && CA.det != 'ef') pintaDet(); }
+    if (CA.visible) CA.tm = setTimeout(carregaMi, r && r.configurat ? 6000 : 60000);
+  }, function () { if (CA.visible) CA.tm = setTimeout(carregaMi, 20000); });
 }
 function carrega(fresc) {
   clearTimeout(CA.t);
   if (Date.now() - CA.ocupat < 3000) { CA.t = setTimeout(carrega, 3000); return; }
   getJson(api('tuya/dispositius', fresc ? { fresc: 1 } : {}), function (l) {
-    CA.l = l || []; CA.err = null;
+    CA.tu = l || []; CA.err = null; junta();
     if (!CA.edita) pinta();
     carregaSpecs();
     if (CA.det && CA.det != 'ef') pintaDet();
@@ -368,7 +384,8 @@ function pinta() {
   }
   h += '</div>';
   var err = '';
-  if (CA.err) err = '<div class="ajuda">' + (CA.err == 'cfg' ? (CM.l.length || efHi('ef') ? '' : T('Encara no has connectat Tuya. Ves a Configuració ▸ Casa (Tuya) i segueix els passos.')) : esc(CA.err)) + '</div>';
+  if (CA.err) err = '<div class="ajuda">' + (CA.err == 'cfg' ? (CM.l.length || efHi('ef') || CA.mi.length || CA.errMi ? '' : T('Encara no has connectat Tuya. Ves a Configuració ▸ Casa (Tuya) i segueix els passos.')) : esc(CA.err)) + '</div>';
+  if (CA.errMi) err += '<div class="ajuda">Mi Home: ' + esc(T(CA.errMi)) + '</div>';
   $('cont').innerHTML = err + (l.length ? '<div id="rj">' + h + '</div>' : (err ? '' : '<div class="gris">' + T('No hi ha cap aparell.') + '</div>'));
   camRefresca();
   grafsCaixes();
@@ -526,10 +543,11 @@ function ordre(i, codi, valor) {
   var d = CA.l[i];
   CA.ocupat = Date.now();
   if (typeof valor != 'string') { d.estat[codi] = valor; pinta(); }
-  peticio('POST', api('tuya/ordre'), JSON.stringify({ id: d.id, codi: codi, valor: valor }), function () {
-    CA.ocupat = 0; setTimeout(function () { carrega(true); }, 800);
-  }, function (st, txt) { var m = ''; try { m = JSON.parse(txt).error; } catch (e) { } avis(m || T('No s\'ha pogut'), 5000); CA.ocupat = 0; carrega(true); });
+  peticio('POST', api(apiDe(d.id) + 'ordre'), JSON.stringify({ id: d.id, codi: codi, valor: valor }), function () {
+    CA.ocupat = 0; setTimeout(function () { recarregaDe(d.id); }, 800);
+  }, function (st, txt) { var m = ''; try { m = JSON.parse(txt).error; } catch (e) { } avis(m ? T(m) : T('No s\'ha pogut'), 5000); CA.ocupat = 0; recarregaDe(d.id); });
 }
+function recarregaDe(id) { if (apiDe(id) == 'mihome/') carregaMi(true); else carrega(true); }
 function trobaDisp(id) { for (var i = 0; i < CA.l.length; i++) if (CA.l[i].id == id) return i; return -1; }
 function obreDet(i) {
   var d = CA.l[i];
@@ -567,9 +585,16 @@ function pintaDet() {
   $('detc').innerHTML = h;
   if (CA.graf && CA.punts && CA.punts.codi == CA.graf) dibuixaGraf();
 }
+var COLORS = [0xff0000, 0xff7a00, 0xffd000, 0x00ff00, 0x00ffd0, 0x0060ff, 0x8000ff, 0xff00a0];
+function hexColor(n) { return '#' + ('00000' + n.toString(16)).slice(-6); }
 function filaDet(d, i, k) {
   var c = CA.files[k], v = d.estat[c], f = d.online ? escriptura(d, c) : null, ctl = '', j;
-  if (f && typeof v == 'boolean') ctl = '<button class="' + (v ? 'si' : '') + '" onclick="canviDet(' + k + ',' + (!v) + ')">' + (v ? T('Encès') : T('Apagat')) + '</button>';
+  if (c == 'colour_rgb' && typeof v == 'number') {
+    /* color: unes quantes mostres (els iPads antics no tenen selector de color) */
+    ctl = '<span class="cols">';
+    for (j = 0; j < COLORS.length; j++) ctl += '<i class="' + (COLORS[j] == v ? 'si' : '') + '" style="background:' + hexColor(COLORS[j]) + '"' + (f ? ' onclick="canviDet(' + k + ',' + COLORS[j] + ')"' : '') + '></i>';
+    ctl += '</span>';
+  } else if (f && typeof v == 'boolean') ctl = '<button class="' + (v ? 'si' : '') + '" onclick="canviDet(' + k + ',' + (!v) + ')">' + (v ? T('Encès') : T('Apagat')) + '</button>';
   else if (f && f.type == 'Enum' && f._v.range && f._v.range.length <= 6) {
     for (j = 0; j < f._v.range.length; j++) ctl += '<button class="' + (f._v.range[j] == v ? 'si' : '') + '" onclick="canviDet(' + k + ',null,' + j + ')">' + esc(textEnum(c, f._v.range[j])) + '</button>';
   } else if (f && f.type == 'Integer' && typeof v == 'number' && typeof f._v.max == 'number') {
@@ -587,7 +612,7 @@ function canviDet(k, v, j) {
 function triaGraf(k) { CA.graf = CA.grans[k]; CA.punts = null; pintaDet(); carregaGraf(); }
 function carregaGraf() {
   var id = CA.det, c = CA.graf;
-  getJson(api('tuya/historial', { id: id, codi: c }), function (r) {
+  getJson(api(apiDe(id) + 'historial', { id: id, codi: c }), function (r) {
     if (CA.det != id || CA.graf != c) return;
     CA.punts = { codi: c, l: (r && r.punts) || [] };
     dibuixaGraf();
@@ -659,7 +684,7 @@ function mesDades(d, max) {
   var e = d.estat, k, h = '', n = 0, fora = [primer(d, TEMPS), primer(d, HUMS), interruptor(d), 'battery_state', 'temp_unit_convert'].concat(BATS);
   var b = brillantor(d); if (b) fora.push(b.codi);
   for (k in e) if (e.hasOwnProperty(k)) {
-    if (fora.indexOf(k) >= 0 || e[k] == null || typeof e[k] == 'object' || /^colour_data|countdown/.test(k)) continue;
+    if (fora.indexOf(k) >= 0 || e[k] == null || typeof e[k] == 'object' || /^colour_|countdown/.test(k)) continue;
     if (n >= max) break;
     h += '<div><span>' + esc(nomCodi(k)) + '</span>' + esc(textValor(d, k)) + '</div>'; n++;
   }
@@ -674,7 +699,7 @@ function grafsCaixes() {
     if (h && h.l) tracaGraf(g, CA.l[i], c, h.l, true);
     if (h && Date.now() - h.t < 6e5) return;
     CA.hist[clau] = { t: Date.now(), l: h ? h.l : null };
-    getJson(api('tuya/historial', { id: id, codi: c }), function (r) {
+    getJson(api(apiDe(id) + 'historial', { id: id, codi: c }), function (r) {
       CA.hist[clau] = { t: Date.now(), l: (r && r.punts) || [] };
       var gs = document.querySelectorAll('canvas.gc'), j;
       for (j = 0; j < gs.length; j++) if (gs[j].getAttribute('data-id') == id && gs[j].getAttribute('data-c') == c) tracaGraf(gs[j], CA.l[trobaDisp(id)], c, CA.hist[clau].l, true);
@@ -786,8 +811,8 @@ function escena(i) {
   var e = CA.esc[i];
   post(api('tuya/escena', { casa: e.casa, id: e.id }), '', function () { avis(Tf('«{1}» activada', e.nom)); setTimeout(function () { carrega(true); }, 1500); }, errXarxa(T('activar l\'escena')));
 }
-window.casaMostra = function () { CA.visible = true; carrega(true); camCarrega(); };
-window.casaAmaga = function () { CA.visible = false; clearTimeout(CA.t); tancaDet(); camTanca(); camAtura(); };
+window.casaMostra = function () { CA.visible = true; carrega(true); carregaMi(true); camCarrega(); };
+window.casaAmaga = function () { CA.visible = false; clearTimeout(CA.t); clearTimeout(CA.tm); tancaDet(); camTanca(); camAtura(); };
 CA.visible = true;
 /* ---------- EcoFlow (bateria) ---------- */
 var EF = { t: null, d: null };
@@ -868,7 +893,7 @@ function efOrdre(o, v, clau) {
 efCarrega();
 dades('casa_ordre', function (o) { CA.ordre = o && o.length ? o : []; });
 dades('casa_disseny', function (d) { CA.dis = d && d.length ? d : null; });
-dades('casa_fav', function (f) { CA.fav = f || []; dades('casa_mides', function (m) { CA.mides = m && typeof m == 'object' && !m.length ? m : {}; carrega(); escenes(); camCarrega(); }); });
+dades('casa_fav', function (f) { CA.fav = f || []; dades('casa_mides', function (m) { CA.mides = m && typeof m == 'object' && !m.length ? m : {}; carrega(); carregaMi(); escenes(); camCarrega(); }); });
 </script>
 </body>
 </html>

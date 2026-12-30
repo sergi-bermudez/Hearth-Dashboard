@@ -2853,7 +2853,7 @@ function permesa(id) {
   if (id == 'llibres' && !ls('teLlibres')) return false;
   if (id == 'futbol' && A.ajustos.futbol === false) return false;
   if (id == 'missatges' && !A.ajustos.whatsapp && !A.ajustos.sms && !A.ajustos.messenger) return false;
-  if (id == 'casa' && !A.ajustos.tuya && !A.ajustos.ecoflow && !(WB.defs || []).some(function (w) { return w.lloc == 'casa'; })) return false;
+  if (id == 'casa' && !A.ajustos.tuya && !A.ajustos.mihome && !A.ajustos.ecoflow && !(WB.defs || []).some(function (w) { return w.lloc == 'casa'; })) return false;
   /* a la tele només el que té sentit amb el comandament: escoltar, mirar, fotos i la casa */
   if (modeTele() && TELE_AMAGA[id]) return false;
   return !INF.actiu || id == 'dash' || INF.apps.indexOf(id) >= 0;
@@ -2897,7 +2897,7 @@ function obreConfig() {
 
 
 /* ---------- Casa (Tuya): preferits al dashboard ---------- */
-var CF = { ids: [], l: [], t: null };
+var CF = { ids: [], l: [], tu: [], mi: [], t: null };
 var INTERR = ['switch_led', 'switch', 'switch_1', 'switch_2', 'switch_3', 'switch_4', 'led_switch'];
 function casaCarrega() {
   clearTimeout(CF.t);
@@ -2905,27 +2905,32 @@ function casaCarrega() {
   dades('casa_fav', function (f) {
     CF.ids = f || [];
     if (!CF.ids.length) { CF.l = []; pintaRapid(); return; }
-    getJson(api('tuya/dispositius'), function (l) {
-      var r = [];
-      for (var i = 0; i < (l || []).length; i++) if (CF.ids.indexOf(l[i].id) >= 0) {
-        var sw = null;
-        for (var k = 0; k < INTERR.length; k++) if (typeof l[i].estat[INTERR[k]] == 'boolean') { sw = INTERR[k]; break; }
-        r.push({ id: l[i].id, nom: l[i].nom, sw: sw, on: sw ? l[i].estat[sw] : false });
-      }
-      /* en l'ordre en què s'han marcat */
-      r.sort(function (a, b) { return CF.ids.indexOf(a.id) - CF.ids.indexOf(b.id); });
-      CF.l = r;
-      pintaRapid(); if (A.vista == 'dash') pintaSona();
-    }, function () { });
+    /* els de Mi Home porten el prefix «mi:»: només es demana a cada lloc si hi ha algun preferit seu */
+    var deMi = CF.ids.filter(casaEsMi).length;
+    if (deMi < CF.ids.length) getJson(api('tuya/dispositius'), function (l) { CF.tu = l || []; casaJunta(); }, function () { });
+    if (deMi) getJson(api('mihome/dispositius'), function (d) { CF.mi = (d && d.l) || []; casaJunta(); }, function () { });
   });
   CF.t = setTimeout(casaCarrega, A.vista == 'dash' ? 30000 : 120000);
+}
+function casaEsMi(id) { return String(id).indexOf('mi:') === 0; }
+function casaJunta() {
+  var l = CF.tu.concat(CF.mi), r = [];
+  for (var i = 0; i < l.length; i++) if (CF.ids.indexOf(l[i].id) >= 0) {
+    var sw = null;
+    for (var k = 0; k < INTERR.length; k++) if (typeof l[i].estat[INTERR[k]] == 'boolean') { sw = INTERR[k]; break; }
+    r.push({ id: l[i].id, nom: l[i].nom, sw: sw, on: sw ? l[i].estat[sw] : false });
+  }
+  /* en l'ordre en què s'han marcat */
+  r.sort(function (a, b) { return CF.ids.indexOf(a.id) - CF.ids.indexOf(b.id); });
+  CF.l = r;
+  pintaRapid(); if (A.vista == 'dash') pintaSona();
 }
 function casaToca(i) {
   var d = CF.l[i];
   if (!d || !d.sw) { obre('casa'); return; }
   d.on = !d.on;
   pintaRapid();
-  peticio('POST', api('tuya/ordre'), JSON.stringify({ id: d.id, codi: d.sw, valor: d.on }), function () { }, function () { d.on = !d.on; pintaRapid(); avis(T('No s\'ha pogut'), 3000); });
+  peticio('POST', api((casaEsMi(d.id) ? 'mihome/' : 'tuya/') + 'ordre'), JSON.stringify({ id: d.id, codi: d.sw, valor: d.on }), function () { }, function () { d.on = !d.on; pintaRapid(); avis(T('No s\'ha pogut'), 3000); });
 }
 
 /* ---------- API per a les apps ---------- */

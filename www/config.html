@@ -343,6 +343,17 @@ body{background:#000}
     <div class="peu"><button class="pri" onclick="tyDesa()">Desar i provar</button> <span class="gris" id="ty-estat"></span></div>
   </div>
 
+  <div class="sec" id="s-mihome">
+    <h2>Mi Home (Xiaomi)</h2>
+    <div class="desc">Per tenir a Casa els endolls, llums, interruptors i sensors de l'app Mi Home (Xiaomi Home). S'hi entra amb un codi QR: Hearth no veu mai la teva contrasenya. No és una connexió oficial i Xiaomi la pot canviar.</div>
+    <div id="mi-qr" style="display:none">
+      <img id="mi-img" alt="QR" style="display:block;width:240px;height:240px;background:#fff;border-radius:14px;padding:8px;margin:6px 0 12px">
+      <div class="desc">Escaneja'l amb la càmera del mòbil o des de l'app <b>Mi Home</b> i confirma que vols entrar. Si ets al mateix mòbil, <a id="mi-url" href="#" target="_blank" rel="noopener noreferrer" style="color:#64b5ff">obre aquest enllaç</a>.</div>
+    </div>
+    <div id="mi-llista" class="llista" style="margin-bottom:14px"></div>
+    <div class="peu"><button id="mi-treu" onclick="miTreu()" style="display:none">Treure</button> <button class="pri" id="mi-entra" onclick="miEntra()">Entrar amb un codi QR</button> <span class="gris" id="mi-estat"></span></div>
+  </div>
+
   <div class="sec" id="s-ecoflow">
     <h2>EcoFlow</h2>
     <div class="desc">Per veure la bateria del River Max (i altres EcoFlow de la mateixa generació) a Casa, i encendre o apagar les sortides. Es fa amb el correu i la contrasenya de l'app EcoFlow, com l'app mateixa; no és una connexió oficial i EcoFlow la pot canviar.</div>
@@ -519,6 +530,7 @@ function carrega() {
   agCarrega();
   tyCarrega();
   efCarregaCfg();
+  miCarrega();
   ytInfo();
   infCarrega();
   pintaLlengua();
@@ -792,6 +804,42 @@ function desaFuncions() {
   desaDades('ajustos', C.aj, function () { avis(T('Desat')); if (Casa) Casa.recarrega(); });
 }
 
+/* Mi Home */
+var MI = { t: null };
+function miCarrega() { getJson(api('admin/mihome/ajustos'), miPinta, function () { }); }
+function miPinta(d) {
+  clearTimeout(MI.t);
+  var qr = d.estat == 'espera' && d.qr, h = '', i, a, l = d.aparells || [], txt = '';
+  $('mi-qr').style.display = qr ? '' : 'none';
+  if (qr) { if ($('mi-img').src != d.qr) $('mi-img').src = d.qr; if (/^https:/.test(d.url)) $('mi-url').href = d.url; }
+  for (i = 0; i < l.length; i++) {
+    a = l[i];
+    h += '<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.07)">' + esc(a.nom) + ' <span class="gris petit">' + esc(a.model) + ' · ' + esc(!a.sap ? T('Hearth no el sap controlar') : !a.online ? T('Desconnectat') : a.xarxa ? T('Per la xarxa de casa') : T('Pel núvol')) + '</span></div>';
+  }
+  $('mi-llista').innerHTML = h;
+  $('mi-treu').style.display = d.dins ? '' : 'none';
+  $('mi-entra').textContent = d.dins ? T('Tornar a entrar') : T('Entrar amb un codi QR');
+  if (d.estat == 'espera') txt = T('Esperant que l\'escanegis…');
+  else if (d.estat == 'llista') txt = T('Buscant els aparells…');
+  else if (d.estat == 'error') txt = T(d.error);
+  else if (d.caducada) txt = T('La sessió de Mi Home ha caducat: torna a escanejar el codi.');
+  else if (d.dins) txt = Tf('Connectat: {1} aparells', l.length);
+  $('mi-estat').textContent = txt;
+  if (d.dins && C.aj && !C.aj.mihome && d.estat != 'espera') { C.aj.mihome = true; desaDades('ajustos', C.aj, function () { valorsMenu(); if (Casa) Casa.recarrega(); }); }
+  if (d.estat == 'espera' || d.estat == 'llista') MI.t = setTimeout(miCarrega, 2000);
+  /* en acabar, una primera lectura perquè la llista digui per on va cada aparell */
+  else if (d.estat == 'fet' && !MI.llegit) { MI.llegit = true; getJson(api('mihome/dispositius'), miCarrega, function () { }); }
+}
+function miErr(st, txt) { var m = ''; try { m = JSON.parse(txt).error; } catch (e) { } $('mi-estat').textContent = m ? T(m) : T('No s\'ha pogut connectar'); }
+function miEntra() { MI.llegit = false; $('mi-estat').textContent = T('Connectant…'); peticio('POST', api('admin/mihome/entra'), '', function (t) { miPinta(JSON.parse(t)); }, miErr); }
+function miTreu() {
+  if (!confirm(T('Vols treure Mi Home de Hearth?'))) return;
+  peticio('POST', api('admin/mihome/treu'), '', function (t) {
+    C.aj.mihome = false;
+    desaDades('ajustos', C.aj, function () { valorsMenu(); if (Casa) Casa.recarrega(); });
+    miPinta(JSON.parse(t)); $('mi-estat').textContent = T('Tret');
+  }, miErr);
+}
 /* EcoFlow */
 function efCarregaCfg() {
   getJson(api('admin/ecoflow/ajustos'), function (d) {
@@ -1182,7 +1230,7 @@ var ICM = {
 var MENU = [
   ['General', [['aparell', 'Aquest aparell', 'M18 0H6C4.34 0 3 1.34 3 3v18c0 1.66 1.34 3 3 3h12c1.66 0 3-1.34 3-3V3c0-1.66-1.34-3-3-3zm-6 22.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM19 18H5V3h14v15z', '#ff9f0a'], ['llengua', 'Idioma i país', ICM.globus, '#0a84ff'], ['inici', 'Pantalla d\'inici', ICM.pantalla, '#5e5ce6'], ['passi', 'Passi de fotos', ICM.imatge, '#ff375f'], ['agenda', 'Agenda', ICM.agenda, '#ff453a'], ['temporitzador', 'Temporitzador', 'M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 01-4.4 2.26 5.403 5.403 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z', '#5e5ce6'], ['funcions', 'Funcions opcionals', ICM.interruptor, '#30d158']]],
   ['Contingut', [['carpetes', 'Carpetes del PC', IC.carpeta, '#0a84ff'], ['gfotos', 'Google Fotos', ICM.imatge, '#ff9f0a'], ['noticies', 'Notícies', 'M20 3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM4 19V5h7v14H4zm9 0V5h7v14h-7zM14 9h5v1.5h-5zm0 2.5h5V13h-5zm0 2.5h5v1.5h-5z', '#ff453a'], ['media', 'Caràtules i fitxes', IC.pelis, '#bf5af2'], ['tv', 'Canals de TV', IC.tv, '#64d2ff'], ['youtube', 'YouTube', IC.video, '#ff3b30']]],
-  ['Connexions', [['casa', 'Casa (Tuya / Smart Life)', ICM.casa, '#ff9f0a'], ['ecoflow', 'EcoFlow', 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM11 20v-5.5H9L13 7v5.5h2L11 20z', '#30d158'], ['spotify', 'Spotify', IC.spotify, '#1db954'], ['whatsapp', 'Missatges', IC.missatges, '#25d366']]],
+  ['Connexions', [['casa', 'Casa (Tuya / Smart Life)', ICM.casa, '#ff9f0a'], ['mihome', 'Mi Home (Xiaomi)', 'M16 7V3h-2v4h-4V3H8v4c-1.1 0-2 .9-2 2v5.5L9.5 18v3h5v-3l3.5-3.5V9c0-1.1-.9-2-2-2z', '#ff6900'], ['ecoflow', 'EcoFlow', 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM11 20v-5.5H9L13 7v5.5h2L11 20z', '#30d158'], ['spotify', 'Spotify', IC.spotify, '#1db954'], ['whatsapp', 'Missatges', IC.missatges, '#25d366']]],
   ['Compra', [['compra', 'Botigues i preus', 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42a.25.25 0 01-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0020 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z', '#ff9f0a']]],
   ['Família', [['infantil', 'Mode infantil', ICM.nen, '#ffd60a']]],
   ['Sistema', [['diagnosi', 'Diagnòstic', 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z', '#30d158'], ['sistema', 'Servidor', ICM.servidor, '#8e8e93'], ['actualitza', 'Actualitzacions', ICM.refresca, '#636366'], ['app', 'Instal·lar com a app', ICM.baixa, '#0a84ff'], ['fotosidx', 'Índex de fotos', IC.fotos, '#8e8e93'], ['clau', 'Contrasenya', ICM.cadenat, '#636366']]]
@@ -1206,7 +1254,7 @@ function pintaMenu() {
 function valorsMenu() {
   var v = {};
   try { var sf = Casa && Casa.sonFi ? Casa.sonFi() : 0; v.temporitzador = sf ? Math.max(1, Math.round((sf - Date.now()) / 60000)) + ' min' : ''; } catch (e) { }
-  try { v.spotify = C.aj && C.aj.spotify ? T('Activat') : T('Desactivat'); v.whatsapp = C.aj && (C.aj.whatsapp || C.aj.sms || C.aj.messenger) ? T('Activat') : T('Desactivat'); v.casa = C.aj && C.aj.tuya ? T('Connectat') : ''; } catch (e) { }
+  try { v.spotify = C.aj && C.aj.spotify ? T('Activat') : T('Desactivat'); v.whatsapp = C.aj && (C.aj.whatsapp || C.aj.sms || C.aj.messenger) ? T('Activat') : T('Desactivat'); v.casa = C.aj && C.aj.tuya ? T('Connectat') : ''; v.mihome = C.aj && C.aj.mihome ? T('Connectat') : ''; } catch (e) { }
   try { var pa = ajV().passi || 'fos'; for (var j = 0; j < PASSIS.length; j++) if (PASSIS[j][0] == pa) v.passi = T(PASSIS[j][1]); } catch (e) { }
   try { var est = ajV().estil || 'ambient'; est = ESTIL_VELL[est] || est; for (var i = 0; i < ESTILS.length; i++) if (ESTILS[i][0] == est) v.inici = T(ESTILS[i][1]); } catch (e) { }
   try { v.llengua = $('cf-llengua').options[$('cf-llengua').selectedIndex].text; } catch (e) { }
