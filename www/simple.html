@@ -504,6 +504,15 @@ function hola() {
 }
 setInterval(hola, 4000);
 setTimeout(hola, 1000);
+/* un missatge: a pantalla completa si no sona res; si no, un avís a sobre */
+function missatgeRep(t, de) {
+  if (R.cua.length && !au.paused) { avis((de ? de + ': ' : '') + t, 60000); return; }
+  var m = document.createElement('div');
+  m.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#000;color:#fff;text-align:center;padding:18% 6% 0;font-size:36px;font-weight:bold;cursor:pointer';
+  m.innerHTML = '<div style="color:#8d95a1;font-size:18px;font-weight:normal;margin-bottom:14px">' + esc(de) + '</div>' + esc(t);
+  function treu() { if (m.parentNode) m.parentNode.removeChild(m); }
+  m.onclick = treu; setTimeout(treu, 600000); document.body.appendChild(m);
+}
 /* el que arriba d'una altra pantalla: ràdio i música sonen aquí; la TV en directe no (aquest navegador no fa HLS) */
 function rebOrdre(o) {
   if (!o || !o.tipus) return;
@@ -511,6 +520,7 @@ function rebOrdre(o) {
     if (o.acc == 'pausa' && !au.paused) au.pause();
     else if (o.acc == 'play' && au.paused && R.cua.length) au.play();
     else if (o.acc == 'atura' || o.acc == 'apaga') { atura(); tancaGran(); }
+    else if (o.acc == 'missatge' && o.text) missatgeRep(String(o.text).substring(0, 300), o.de || '');
     return;
   }
   if (o.tipus == 'tv') { avis(T('Aquest navegador no pot mostrar la TV en directe') + (o.t ? ': ' + o.t : ''), 6000); return; }
